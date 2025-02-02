@@ -4,3 +4,4 @@ ROV flight controls and computer vision applications will be done in this reposi
 Important Packages include:
 pymavlink
 openCV
+For Running Simulations, configure the SITL with QGroundControl according to this guide: https://ardupilot.org/dev/docs/SITL-setup-landingpage.html 
