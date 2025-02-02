@@ -5,3 +5,4 @@ Important Packages include:
 pymavlink
 openCV
 For Running Simulations, configure the SITL with QGroundControl according to this guide: https://ardupilot.org/dev/docs/SITL-setup-landingpage.html 
+Interpreted using python 3.13.1
