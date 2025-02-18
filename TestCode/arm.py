@@ -3,6 +3,8 @@ from pymavlink import mavutil
 # Start a connection listening on a UDP port
 # When performing simulation with SITL, the connection should be set to the 
 # output listed on the "mavproxy.py" "--out" line of the SITL startup code
+# FOR Jackson's SITL: 172.28.240.1:14550
+# ArduSub startup command: sim_vehicle.py -L RATBeach --out=udp:0.0.0.0:14550 --map --console
 the_connection = mavutil.mavlink_connection('udpin:localhost:14550')
 
 # Wait for the first heartbeat
