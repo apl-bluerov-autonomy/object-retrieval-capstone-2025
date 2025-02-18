@@ -1,7 +1,8 @@
 from pymavlink import mavutil
 
 # Start a connection listening on a UDP port
-the_connection = mavutil.mavlink_connection('udpin:localhost:14551')
+# When performing simulation with SITL, the connection should be set to the output listed on the "mavproxy.py" "--out" line of the SITL startup code
+the_connection = mavutil.mavlink_connection('udpin:localhost:14550')
 
 # Wait for the first heartbeat
 #   This sets the system and component ID of remote system for the link
