@@ -1,10 +1,18 @@
 # Import mavutil
 from pymavlink import mavutil
 
-# Create the connection to the top-side computer as companion computer/autopilot
-master = mavutil.mavlink_connection('udpout:localhost:14550', source_system=1)
+#AT LEAST IN SITL, MOVEMENT COMMANDS MUST BE DONE WHILE IN GUIDED MODE
+#172.28.240.1:14550
+#udpin:localhost:14550
+the_connection = mavutil.mavlink_connection('172.28.240.1:14550')
 
-# Send a message for QGC to read out loud
-#  Severity from https://mavlink.io/en/messages/common.html#MAV_SEVERITY
-master.mav.statustext_send(mavutil.mavlink.MAV_SEVERITY_NOTICE,
-                           "QGC will read this".encode())
+# Wait for the first heartbeat
+#   This sets the system and component ID of remote system for the link
+the_connection.wait_heartbeat()
+print("Heartbeat from system (system %u component %u)" % 
+      (the_connection.target_system, the_connection.target_component))
+
+type_mask = int(3527)
+
+the_connection.mav.send(mavutil.mavlink.MAVLink_set_position_target_local_ned_message(10, the_connection.target_system, the_connection.target_component, 
+   mavutil.mavlink.MAV_FRAME_LOCAL_NED, type_mask, 0, 0, 0, 10, 10, 0, 0, 0, 0, 0, 0))
