@@ -83,12 +83,14 @@ class Sub:
             self.the_connection.target_system,
             mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED,
             mode_id)
-
+        
+        count = 1
         while True:
             msg = self.the_connection.recv_match(type = 'HEARTBEAT', blocking = False)
             if msg:
                 mode = mavutil.mode_string_v10(msg)
                 print(mode)
-                break
+                count += 1
+                if (count > 5): break
     
 

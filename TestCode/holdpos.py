@@ -8,7 +8,7 @@ the_connection = mavutil.mavlink_connection('172.28.240.1:14550')
 the_connection.wait_heartbeat()
 
 # Choose a mode
-mode = 'POSHOLD'
+mode = 'STABILIZE'
 
 # Check if mode is available
 if mode not in the_connection.mode_mapping():
