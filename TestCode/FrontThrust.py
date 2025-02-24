@@ -15,20 +15,5 @@ print("Heartbeat from system (system %u component %u)" %
 type_mask = int(0b000111111111)
 
 
-the_connection.mav.send(0, mavutil.mavlink.MAVLink_set_position_target_local_ned_message(10, 
-      the_connection.target_system, the_connection.target_component, 
-      mavutil.mavlink.MAV_FRAME_LOCAL_NED, type_mask, 
-      -2, 0, 0, 
-      0, 0, 0, 
-      0, 0, 0, 
-      0, 0))
-
-the_connection.wait_heartbeat()
-
-the_connection.mav.send(0, mavutil.mavlink.MAVLink_set_position_target_local_ned_message(10, 
-      the_connection.target_system, the_connection.target_component, 
-      mavutil.mavlink.MAV_FRAME_LOCAL_NED, type_mask, 
-      1, 0, 0, 
-      0, 0, 0, 
-      0, 0, 0, 
-      0, 0))
+the_connection.mav.send(mavutil.mavlink.MAVLink_set_position_target_local_ned_message(10, the_connection.target_system, the_connection.target_component, 
+   mavutil.mavlink.MAV_FRAME_LOCAL_NED, type_mask, 0, 0, 0, 10, 10, 0, 0, 0, 0, 0, 0))
