@@ -3,7 +3,7 @@ import sys
 
 class Sub:
     def __init__(self):
-        self.the_connection = mavutil.mavlink_connection('172.28.240.1:14550') 
+        self.the_connection = mavutil.mavlink_connection('udpin:192.168.2.1:14550') 
         self.send_heartbeat()
         self.the_connection.wait_heartbeat()
 
