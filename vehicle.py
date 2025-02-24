@@ -3,7 +3,7 @@ import sys
 
 class Sub:
     def __init__(self):
-        self.the_connection = mavutil.mavlink_connection('172.28.240.1:14550') 
+        self.the_connection = mavutil.mavlink_connection('udpin:192.168.2.1:14550') 
         self.send_heartbeat()
         self.the_connection.wait_heartbeat()
 
@@ -42,7 +42,7 @@ class Sub:
                 (self.the_connection.target_system, self.the_connection.target_component))
 
             # Disarm
-            # master.arducopter_disarm() or:
+            # self.the_connection.arducopter_disarm() or:
             self.the_connection.mav.command_long_send(
                 self.the_connection.target_system,
                 self.the_connection.target_component,
@@ -93,4 +93,24 @@ class Sub:
                 count += 1
                 if (count > 5): break
     
+    def set_servo_pwm(self, servo_n, microseconds):
+        """ Sets AUX 'servo_n' output PWM pulse-width.
 
+        Uses https://mavlink.io/en/messages/common.html#MAV_CMD_DO_SET_SERVO
+
+        'servo_n' is the AUX port to set (assumes port is configured as a servo).
+            Valid values are 1-3 in a normal BlueROV2 setup, but can go up to 8
+            depending on Pixhawk type and firmware.
+        'microseconds' is the PWM pulse-width to set the output to. Commonly
+            between 1100 and 1900 microseconds.
+
+        """
+        # self.the_connection.set_servo(servo_n+8, microseconds) or:
+        self.the_connection.mav.command_long_send(
+            self.the_connection.target_system, self.the_connection.target_component,
+            mavutil.mavlink.MAV_CMD_DO_SET_SERVO,
+            0,            # first transmission of this command
+            servo_n + 8,  # servo instance, offset by 8 MAIN outputs
+            microseconds, # PWM pulse-width
+            0,0,0,0,0     # unused parameters
+        )

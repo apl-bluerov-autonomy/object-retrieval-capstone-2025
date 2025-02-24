@@ -6,7 +6,7 @@ from pymavlink import mavutil
 # FOR Jackson's SITL: 172.28.240.1:14550
 # default: udpin:localhost:14550
 # ArduSub startup command: sim_vehicle.py -L RATBeach --out=udp:0.0.0.0:14550 --map --console
-the_connection = mavutil.mavlink_connection('172.28.240.1:14550')
+the_connection = mavutil.mavlink_connection('udpin:192.168.2.1:14550')
 
 # Wait for the first heartbeat
 #   This sets the system and component ID of remote system for the link
