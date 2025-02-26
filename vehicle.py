@@ -1,5 +1,7 @@
 from pymavlink import mavutil
 import sys
+from functools import wraps
+import logging
 
 class Sub:
     def __init__(self):
@@ -17,6 +19,7 @@ class Sub:
         )
 
     def arm(self):
+        #will remove user interaction in final version
         question = input('Do you want to ARM the ROV? y/n: ').lower()
         if question == 'y':
             # Wait for the first heartbeat
@@ -34,6 +37,16 @@ class Sub:
         else:
             print('Goodbye')
 
+    #From @patrickelectric
+    def ensure_armed(func):
+        @wraps(func)
+        def wrapper(self, *args, **kwargs):
+            if not self.is_vehicle_armed():
+                self.force_arm()
+            return func(self, *args, **kwargs)
+        return wrapper
+
+    #will remove user interaction in final version
     def disarm(self):
         question = input('Do you want to DISARM the ROV? y/n: ').lower()
         if question == 'y':
@@ -56,6 +69,7 @@ class Sub:
         else:
             print('Goodbye')
 
+    #Will parse into specific modes in final version
     def changemode(self):
         msg = self.the_connection.recv_match(type = 'HEARTBEAT', blocking = False)
         if msg:
@@ -114,3 +128,62 @@ class Sub:
             microseconds, # PWM pulse-width
             0,0,0,0,0     # unused parameters
         )
+
+    # Next 4 commands are pulled from @patrickelectric
+    def look_down(self) -> None:
+        self.set_camera_gimbal(-65, 0)
+
+    def look_forward(self) -> None:
+        self.set_camera_gimbal(10, 0)
+
+    def open_gripper(self) -> None:
+        self.set_gripper_pwm(2000)
+
+    def close_gripper(self) -> None:
+        self.set_gripper_pwm(1000)
+
+    #https://gist.github.com/ES-Alexander/ee1dd479dd728b7cef1bf936f9114e71#file-rc_override_example-py-L101-L105 
+    def send_rc(self, rcin1=65535, rcin2=65535, rcin3=65535, rcin4=65535,
+                rcin5=65535, rcin6=65535, rcin7=65535, rcin8=65535,
+                rcin9=65535, rcin10=65535, rcin11=65535, rcin12=65535,
+                rcin13=65535, rcin14=65535, rcin15=65535, rcin16=65535,
+                rcin17=65535, rcin18=65535, *, # keyword-only from here
+                pitch=None, roll=None, throttle=None, yaw=None, forward=None,
+                lateral=None, camera_pan=None, camera_tilt=None, lights1=None,
+                lights2=None, video_switch=None):
+        ''' Sets all 18 rc channels as specified.
+        Values should be between 1100-1900, or left as 65535 to ignore.
+        Can specify values:
+            positionally,
+            or with rcinX (X=1-18),
+            or with default RC Input channel mapping names
+              -> see https://ardusub.com/developers/rc-input-and-output.html
+        It's possible to mix and match specifier types (although generally
+          not recommended). Default channel mapping names override positional
+          or rcinX specifiers.
+        '''
+        rc_channel_values = (
+            pitch        or rcin1,
+            roll         or rcin2,
+            throttle     or rcin3,
+            yaw          or rcin4,
+            forward      or rcin5,
+            lateral      or rcin6,
+            camera_pan   or rcin7,
+            camera_tilt  or rcin8,
+            lights1      or rcin9,
+            lights2      or rcin10,
+            video_switch or rcin11,
+            rcin12, rcin13, rcin14, rcin15, rcin16, rcin17, rcin18
+        )
+        logging.info(f'send_rc')
+        logging.debug(rc_channel_values)
+        self.mav.rc_channels_override_send(
+            *self.target,
+            *rc_channel_values
+        )
+
+    def clear_motion(self, stopped_pwm=1500):
+        ''' Sets all 6 motion direction RC inputs to 'stopped_pwm'. '''
+        logging.info('clear_motion')
+        self.send_rc(*[stopped_pwm]*6)

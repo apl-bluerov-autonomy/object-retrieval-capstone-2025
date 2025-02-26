@@ -1,3 +1,4 @@
+##  USES POSITION BASED MOVEMENT, NOT SUITABLE FOR PROJECT
 # Import mavutil
 from pymavlink import mavutil
 
