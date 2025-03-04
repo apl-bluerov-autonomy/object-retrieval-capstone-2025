@@ -128,19 +128,39 @@ class Sub:
             microseconds, # PWM pulse-width
             0,0,0,0,0     # unused parameters
         )
+    
+    def look_at(self, tilt, roll=0, pan=0):
+        """
+        Moves gimbal to given position
+        Args:
+            tilt (float): tilt angle in centidegrees (0 is forward)
+            roll (float, optional): pan angle in centidegrees (0 is forward)
+            pan  (float, optional): pan angle in centidegrees (0 is forward)
+        """
+        self.the_connection.mav.command_long_send(
+        self.the_connection.target_system,
+        self.the_connection.target_component,
+        mavutil.mavlink.MAV_CMD_DO_MOUNT_CONTROL,
+        1,
+        tilt,
+        roll,
+        pan,
+        0, 0, 0,
+        mavutil.mavlink.MAV_MOUNT_MODE_MAVLINK_TARGETING)
+    
 
     # Next 4 commands are pulled from @patrickelectric
     def look_down(self) -> None:
-        self.set_camera_gimbal(-65, 0)
+        self.look_at(-65)
 
     def look_forward(self) -> None:
-        self.set_camera_gimbal(10, 0)
+        self.look_at(10)
 
     def open_gripper(self) -> None:
-        self.set_gripper_pwm(2000)
+        self.set_servo_pwm(1, 2000)
 
     def close_gripper(self) -> None:
-        self.set_gripper_pwm(1000)
+        self.set_servo_pwm(1, 900)
 
     #https://gist.github.com/ES-Alexander/ee1dd479dd728b7cef1bf936f9114e71#file-rc_override_example-py-L101-L105 
     def send_rc(self, rcin1=65535, rcin2=65535, rcin3=65535, rcin4=65535,
