@@ -1,41 +1,71 @@
 from pymavlink import mavutil
 import sys
+import weakref
 from functools import wraps
+from functools import partial
+from contextlib import contextmanager
+from mavactive import mavactive, mavutil, mavlink
+import time
+
 import logging
 
-class Sub:
-    def __init__(self):
-        self.the_connection = mavutil.mavlink_connection('udpin:192.168.2.1:14550') 
-        self.send_heartbeat()
-        self.the_connection.wait_heartbeat()
+logging.NOTE = logging.INFO - 5
+logging.addLevelName(logging.NOTE, 'NOTE')
+class NoteLogger(logging.getLoggerClass()):
+    def note(self, msg, *args, **kwargs):
+        if self.isEnabledFor(logging.NOTE):
+            self._log(logging.NOTE, msg, args, **kwargs)
 
-    def send_heartbeat(self):
-        self.the_connection.mav.heartbeat_send(
-            mavutil.mavlink.MAV_TYPE_GCS,
-            mavutil.mavlink.MAV_AUTOPILOT_INVALID,
-            0,
-            0,
-            0
+logging.setLoggerClass(NoteLogger)
+logging.note = partial(NoteLogger.note, logging.getLogger())
+
+class Sub:
+    def __init__(self, client=True):
+        #172.28.240.1:14550 for sim
+        #udpin:192.168.2.1:14550 for physical testing
+        self.the_connection = mavutil.mavlink_connection('172.28.240.1:14550') 
+
+        if client:
+            logging.debug('connecting to MAVLink client...')
+            self.the_connection.wait_heartbeat()
+        else:
+            logging.debug('connecting to MAVLink server...')
+            self._server_wait_conn()
+
+        logging.info('MAVLink connection successful')
+
+        # send regular heartbeats, as a ground control station
+        self.heart = mavactive(self.the_connection, mavlink.MAV_TYPE_GCS)
+        self._finalizer = weakref.finalize(self, self.cleanup)
+
+        self.target = (self.the_connection.target_system, self.the_connection.target_component)
+
+        logging.debug('checking for autopilot...')
+        self._wait_autopilot_heartbeat()
+        logging.info('connection to autopilot confirmed')
+
+    def _wait_autopilot_heartbeat(self):
+        ensure_autopilot_heartbeat = (
+            f'HEARTBEAT.get_srcSystem() == {self.the_connection.target_system} and '
+            f'HEARTBEAT.get_srcComponent() == {mavlink.MAV_COMP_ID_AUTOPILOT1}'
         )
+        self.the_connection.recv_match(type='HEARTBEAT', condition=ensure_autopilot_heartbeat,
+                        blocking=True)
+
+    def _server_wait_conn(self):
+        while 'waiting for server to respond':
+            self.the_connection.mav.ping_send(int(time.time() * 1e6), 0, 0, 0)
+            if self.the_connection.recv_match():
+                break
+            time.sleep(0.5)
 
     def arm(self):
-        #will remove user interaction in final version
-        question = input('Do you want to ARM the ROV? y/n: ').lower()
-        if question == 'y':
-            # Wait for the first heartbeat
-            #   This sets the system and component ID of remote system for the link
-            self.the_connection.wait_heartbeat()
-            print("Heartbeat from system (system %u component %u)" % 
-                (self.the_connection.target_system, self.the_connection.target_component))
+        self.the_connection.mav.command_long_send(self.the_connection.target_system, self.the_connection.target_component, 
+                                            mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0, 1, 0, 0, 0, 0, 0, 0)
 
-            self.the_connection.mav.command_long_send(self.the_connection.target_system, self.the_connection.target_component, 
-                                                mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0, 1, 0, 0, 0, 0, 0, 0)
-
-            print("Waiting for the vehicle to arm")
-            self.the_connection.motors_armed_wait()
-            print('Armed!')
-        else:
-            print('Goodbye')
+        print("Waiting for the vehicle to arm")
+        self.the_connection.motors_armed_wait()
+        print('Armed!')
 
     #From @patrickelectric
     def ensure_armed(func):
@@ -46,28 +76,20 @@ class Sub:
             return func(self, *args, **kwargs)
         return wrapper
 
-    #will remove user interaction in final version
     def disarm(self):
-        question = input('Do you want to DISARM the ROV? y/n: ').lower()
-        if question == 'y':
-            self.the_connection.wait_heartbeat()
-            print("Heartbeat from system (system %u component %u)" % 
-                (self.the_connection.target_system, self.the_connection.target_component))
 
-            # Disarm
-            # self.the_connection.arducopter_disarm() or:
-            self.the_connection.mav.command_long_send(
-                self.the_connection.target_system,
-                self.the_connection.target_component,
-                mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM,
-                0,
-                0, 0, 0, 0, 0, 0, 0)
+        # Disarm
+        # self.the_connection.arducopter_disarm() or:
+        self.the_connection.mav.command_long_send(
+            self.the_connection.target_system,
+            self.the_connection.target_component,
+            mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM,
+            0,
+            0, 0, 0, 0, 0, 0, 0)
 
-            # wait until disarming confirmed
-            self.the_connection.motors_disarmed_wait()
-            print("Disarmed!")
-        else:
-            print('Goodbye')
+        # wait until disarming confirmed
+        self.the_connection.motors_disarmed_wait()
+        print("Disarmed!")
 
     #Will parse into specific modes in final version
     def changemode(self):
@@ -198,7 +220,7 @@ class Sub:
         )
         logging.info(f'send_rc')
         logging.debug(rc_channel_values)
-        self.mav.rc_channels_override_send(
+        self.the_connection.mav.rc_channels_override_send(
             *self.target,
             *rc_channel_values
         )
@@ -207,3 +229,21 @@ class Sub:
         ''' Sets all 6 motion direction RC inputs to 'stopped_pwm'. '''
         logging.info('clear_motion')
         self.send_rc(*[stopped_pwm]*6)
+
+    def disconnect(self):
+        ''' End the MAVLink connection. '''
+        logging.info('disconnect -> closing MAVLink connection')
+        self.the_connection.close()
+
+    def cleanup(self, *, disconnect=True):
+        ''' Attempt to disarm, then stop sending heartbeats.
+            Optionally disconnect (true by default).
+        '''
+        try:
+            self.disarm()
+        except OSError:
+            pass
+        self.heart.kill()
+        
+        if disconnect:
+            self.disconnect()

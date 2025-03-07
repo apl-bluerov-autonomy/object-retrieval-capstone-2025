@@ -22,17 +22,15 @@ To run script type "pythong Scripting.pi --test_type" with test_type as desired:
     No argument: run all tests
 '''
 
+# PWM chosen according to https://www.ardusub.com/developers/rc-input-and-output.html
+# Values may range from 0 - 3000 with 1500 as the center point
 lights_on_pwm = 1700
 lights_off_pwm = 1100
-forward_pwm = 1700
-lateral_pwm = 1700
-down_pwm = 1300
-up_pwm = 1700
-roll_pwm = 1700
-yaw_pwm = 1700
+neg_pwm = 1400
+pos_pwm = 1600
 t_down = 1.0
-t_pause = 2.0
-t_run_cmd = 0.5
+t_pause = 10.0
+t_run_cmd = 1
 
 def pause(t):
     time.sleep(t)
@@ -91,18 +89,19 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
 
 
     # Testing Sub Movement
+    # PWM chosen according to https://www.ardusub.com/developers/rc-input-and-output.html
     if test_movement:
         sub.arm()
 
         # Vertical Movement
         print("Testing Vertical Movement")
-        sub.send_rc(throttle=down_pwm)
+        sub.send_rc(throttle=neg_pwm)
         pause(t_down)
         sub.clear_motion()
-        sub.send_rc(throttle=up_pwm)
+        sub.send_rc(throttle=pos_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
-        sub.send_rc(throttle=down_pwm)
+        sub.send_rc(throttle=neg_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
         print("Vertical Movement Successful")
@@ -110,10 +109,10 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
 
         # Forward-Backward Movement
         print("Testing Forward-Backward Movement")
-        sub.send_rc(forward=forward_pwm)
+        sub.send_rc(forward=pos_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
-        sub.send_rc(forward=-forward_pwm)
+        sub.send_rc(forward=neg_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
         print("Forward-Backward Movement Successful")
@@ -121,10 +120,10 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
 
         # Lateral Movement
         print("Testing Lateral Movement")
-        sub.send_rc(lateral=lateral_pwm)
+        sub.send_rc(lateral=pos_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
-        sub.send_rn(lateral=-lateral_pwm)
+        sub.send_rc(lateral=neg_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
         print("Lateral Movement Successful")
@@ -132,10 +131,10 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
 
         # Roll Movement
         print("Testing Roll Movement")
-        sub.send_rc(roll=roll_pwm)
+        sub.send_rc(roll=pos_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
-        sub.send_rc(roll=-roll_pwm)
+        sub.send_rc(roll=neg_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
         print("Roll Movement Successful")
@@ -143,10 +142,10 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
 
         # Yaw Movement
         print("Testing Yaw Movement")
-        sub.send_rc(yaw=yaw_pwm)
+        sub.send_rc(yaw=pos_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
-        sub.send_rc(yaw=-yaw_pwm)
+        sub.send_rc(yaw=neg_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
         print("Yaw Movement Successful")
