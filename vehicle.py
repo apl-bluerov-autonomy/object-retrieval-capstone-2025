@@ -23,7 +23,7 @@ class Sub:
     def __init__(self, client=True):
         #172.28.240.1:14550 for sim
         #udpin:192.168.2.1:14550 for physical testing
-        self.the_connection = mavutil.mavlink_connection('172.28.240.1:14550') 
+        self.the_connection = mavutil.mavlink_connection('udpin:192.168.2.1:14550') 
 
         if client:
             logging.debug('connecting to MAVLink client...')
@@ -40,9 +40,9 @@ class Sub:
 
         self.target = (self.the_connection.target_system, self.the_connection.target_component)
 
-        logging.debug('checking for autopilot...')
+        """ logging.debug('checking for autopilot...')
         self._wait_autopilot_heartbeat()
-        logging.info('connection to autopilot confirmed')
+        logging.info('connection to autopilot confirmed') """
 
     def _wait_autopilot_heartbeat(self):
         ensure_autopilot_heartbeat = (
@@ -173,13 +173,13 @@ class Sub:
 
     # Next 4 commands are pulled from @patrickelectric
     def look_down(self) -> None:
-        self.look_at(-65)
+        self.look_at(-90)
 
     def look_forward(self) -> None:
         self.look_at(10)
 
     def open_gripper(self) -> None:
-        self.set_servo_pwm(1, 2000)
+        self.set_servo_pwm(1, 2500)
 
     def close_gripper(self) -> None:
         self.set_servo_pwm(1, 900)

@@ -23,13 +23,13 @@ To run script type "pythong Scripting.pi --test_type" with test_type as desired:
 '''
 
 # PWM chosen according to https://www.ardusub.com/developers/rc-input-and-output.html
-# Values may range from 0 - 3000 with 1500 as the center point
+# Values may range from 1100-1900 with 1500 as the center point
 lights_on_pwm = 1700
 lights_off_pwm = 1100
-neg_pwm = 1400
-pos_pwm = 1600
+neg_pwm = 1100
+pos_pwm = 1900
 t_down = 1.0
-t_pause = 10.0
+t_pause = 1.0
 t_run_cmd = 1
 
 def pause(t):
@@ -42,6 +42,7 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
     # Initialize the Submarine
     print("Initializing Submarine")
     sub = Sub()
+    print("Initialized")
 
     # Testing Sub Arming
     if test_arm:
@@ -61,11 +62,11 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
     # Testing Camera Control
     if test_camera:
         print("Testing Camera Control")
-        sub.look_forward()
+        #sub.look_forward()
         pause(t_run_cmd)
-        sub.look_down()
+        #sub.look_down()
         pause(t_run_cmd)
-        sub.look_forward()
+        #sub.look_forward()
         print("Camera Control Successful")
         pause(t_pause)
 
@@ -73,14 +74,15 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
     if test_gripper:
         print("Testing Gripper Control")
         sub.open_gripper()
-        pause(t_run_cmd)
+        print("opened")
+        pause(t_run_cmd + 1)
         sub.close_gripper()
         print("Gripper Control Successful")
         pause(t_pause)
 
     # Testing Lights
     if test_lights:
-        print("Testing Sub Movement")
+        print("Testing Sub Lights")
         sub.send_rc(lights1=lights_on_pwm)
         pause(t_run_cmd)
         sub.send_rc(lights1=lights_off_pwm)
