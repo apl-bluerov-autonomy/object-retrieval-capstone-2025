@@ -24,7 +24,7 @@ To run script type "pythong Scripting.pi --test_type" with test_type as desired:
 
 # PWM chosen according to https://www.ardusub.com/developers/rc-input-and-output.html
 # Values may range from 1100-1900 with 1500 as the center point
-lights_on_pwm = 1700
+lights_on_pwm = 1200
 lights_off_pwm = 1100
 neg_pwm = 1100
 pos_pwm = 1900

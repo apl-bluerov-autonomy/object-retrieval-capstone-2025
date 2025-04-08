@@ -40,18 +40,6 @@ class Sub:
 
         self.target = (self.the_connection.target_system, self.the_connection.target_component)
 
-        """ logging.debug('checking for autopilot...')
-        self._wait_autopilot_heartbeat()
-        logging.info('connection to autopilot confirmed') """
-
-    def _wait_autopilot_heartbeat(self):
-        ensure_autopilot_heartbeat = (
-            f'HEARTBEAT.get_srcSystem() == {self.the_connection.target_system} and '
-            f'HEARTBEAT.get_srcComponent() == {mavlink.MAV_COMP_ID_AUTOPILOT1}'
-        )
-        self.the_connection.recv_match(type='HEARTBEAT', condition=ensure_autopilot_heartbeat,
-                        blocking=True)
-
     def _server_wait_conn(self):
         while 'waiting for server to respond':
             self.the_connection.mav.ping_send(int(time.time() * 1e6), 0, 0, 0)
