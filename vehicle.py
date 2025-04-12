@@ -87,7 +87,7 @@ class Sub:
             print('Current mode ', mode)
 
         print('Mode options: ', list(self.the_connection.mode_mapping().keys()))
-        mode = input('Change mode?').upper()
+        mode = 'ALT_HOLD'
 
         # Check if mode is available
         if mode not in self.the_connection.mode_mapping():
@@ -107,15 +107,6 @@ class Sub:
             self.the_connection.target_system,
             mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED,
             mode_id)
-        
-        count = 1
-        while True:
-            msg = self.the_connection.recv_match(type = 'HEARTBEAT', blocking = False)
-            if msg:
-                mode = mavutil.mode_string_v10(msg)
-                print(mode)
-                count += 1
-                if (count > 5): break
     
     def set_servo_pwm(self, servo_n, microseconds):
         """ Sets AUX 'servo_n' output PWM pulse-width.

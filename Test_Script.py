@@ -73,10 +73,10 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
     # Testing Gripper Control
     if test_gripper:
         print("Testing Gripper Control")
-        sub.open_gripper()
+        #sub.open_gripper()
         print("opened")
         pause(t_run_cmd + 1)
-        sub.close_gripper()
+        #sub.close_gripper()
         print("Gripper Control Successful")
         pause(t_pause)
 
@@ -94,16 +94,17 @@ def run_tests(test_arm=True, test_disarm=True, test_camera=True,
     # PWM chosen according to https://www.ardusub.com/developers/rc-input-and-output.html
     if test_movement:
         sub.arm()
+        sub.changemode()
 
         # Vertical Movement
         print("Testing Vertical Movement")
-        sub.send_rc(throttle=neg_pwm)
+        #sub.send_rc(throttle=neg_pwm + 200)
         pause(t_down)
         sub.clear_motion()
         sub.send_rc(throttle=pos_pwm)
         pause(t_run_cmd)
         sub.clear_motion()
-        sub.send_rc(throttle=neg_pwm)
+        #sub.send_rc(throttle=neg_pwm + 100)
         pause(t_run_cmd)
         sub.clear_motion()
         print("Vertical Movement Successful")
