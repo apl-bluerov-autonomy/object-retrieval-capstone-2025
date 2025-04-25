@@ -44,9 +44,15 @@ class Video():
 
        self.video_source = f'udpsrc port={self.port}'
        self.video_codec = '! application/x-rtp, payload=96 ! rtph264depay ! h264parse ! avdec_h264'
-       self.video_decode = '! decodebin ! videoconvert ! video/x-raw,format=(string)BGR ! videoconvert'
-       self.video_sink_conf = '! appsink emit-signals=true sync=false max-buffers=1 drop=true'  # frame drop enabled, will drop frames if the buffer is full
 
+
+    #    self.video_decode = '! decodebin ! videoconvert ! video/x-raw,format=(string)BGR ! videoconvert'
+      # for a frame rate of 5 fps
+       self.video_decode = '! decodebin ! videoconvert ! videorate ! video/x-raw,framerate=5/1,format=(string)BGR ! videoconvert'
+       
+
+       self.video_sink_conf = '! appsink emit-signals=true sync=false max-buffers=2 drop=true'  # frame drop enabled, will drop frames if the buffer is full
+       # sync playback to the clock sets to false to avoid delay in the stream
 
        self.video_pipe = Gst.parse_launch(" ".join([self.video_source, self.video_codec, self.video_decode, self.video_sink_conf]))
        self.video_pipe.set_state(Gst.State.PLAYING)
@@ -65,7 +71,12 @@ class Video():
 
 
    def frame(self):
-       return self.latest_frame
+        if self.frame_available():
+            foo = self.latest_frame.copy()
+            self.latest_frame = None
+            return foo
+
+        return None
 
 
    def frame_available(self):
@@ -175,7 +186,7 @@ if __name__ == "__main__":
 
    while True:
        frame = video.frame()
-       frame = frame.copy()
+    #    frame = frame.copy()
 
        if frame is not None:
            if not frame_queue.full():
