@@ -68,7 +68,7 @@ class brain:
         self.lateral_pid.range = 200
         self.surge_pid.range = 200
         self.throttle_pid.range = 200
-        self.yaw_pid.range = 200
+        self.yaw_pid.range = 50
         print("vehicle in tag found state")
     
     # Tag is close to the vehicle and is in the field of view
@@ -78,7 +78,7 @@ class brain:
         self.lateral_pid.range = 100
         self.surge_pid.range = 100
         self.throttle_pid.range = 100
-        self.yaw_pid.range = 100
+        self.yaw_pid.range = 50
         print("vehicle in tag close state")
     
     # Tag is in the field of view and the vehicle is close to the tag
@@ -143,7 +143,7 @@ def rov_con(brain, sub, axis_data, tagdetected, last_data, approach_timer, latch
         last_data = axis_data # Save the last axis data for use in the next loop
         target_ranges = [0, 1, 0, 0] #x, z, y, pitch - only x and z are used for tag found
         # Get the PWM values for the vehicle based on the axis data
-        pwm = brain.get_pwm(axis_data) # x, z, y, pitch
+        pwm = brain.get_pwm(axis_data, target_ranges, time.time()) # x, z, y, pitch
         if 0.25 < np.abs(axis_data[2], target_ranges[2]):
             sub.send_rc(throttle = pwm[2])
         elif 0.5 < np.abs(axis_data[0], target_ranges[0]):
@@ -155,7 +155,7 @@ def rov_con(brain, sub, axis_data, tagdetected, last_data, approach_timer, latch
         last_data = axis_data # Save the last axis data for use in the next loop
         target_ranges = [0.5, 0.5, 0, 0] #x, z, y, pitch - x, z, and pitch are used for tag close
         # Get the PWM values for the vehicle based on the axis data
-        pwm = brain.get_pwm(axis_data)
+        pwm = brain.get_pwm(axis_data, target_ranges, time.time())
         if 0.25 < np.abs(axis_data[2]):
             sub.send_rc(throttle = pwm[2])
         elif 0.5 < np.abs(axis_data[0]):
@@ -169,7 +169,7 @@ def rov_con(brain, sub, axis_data, tagdetected, last_data, approach_timer, latch
         last_data = axis_data # Save the last axis data for use in the next loop
         target_ranges = [0, 0, -0.5, 0]
         # Get the PWM values for the vehicle based on the axis data
-        pwm = brain.get_pwm(axis_data)
+        pwm = brain.get_pwm(axis_data, target_ranges, time.time())
         if tagdetected and target_ranges[2] < axis_data[2]:
             sub.send_rc(throttle = pwm[2])
             approach_timer = time.time()
