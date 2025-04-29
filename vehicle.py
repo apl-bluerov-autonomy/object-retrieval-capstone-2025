@@ -79,8 +79,34 @@ class Sub:
         self.the_connection.motors_disarmed_wait()
         print("Disarmed!")
 
+        #All mode allowed command for changing the ROV's current mode
+    def changemode(self, msg):
+
+        mode = mavutil.mode_string_v10(msg)
+        print('Current mode ', mode)
+        mode = msg
+
+        # Check if mode is available
+        if mode not in self.the_connection.mode_mapping():
+            print('Unknown mode : {}'.format(mode))
+            print('Try:', list(self.the_connection.mode_mapping().keys()))
+            sys.exit(1)
+
+        # Get mode ID
+        mode_id = self.the_connection.mode_mapping()[mode]
+        # Set new mode
+        # self.the_connection.mav.command_long_send(
+        #    self.the_connection.target_system, self.the_connection.target_component,
+        #    mavutil.mavlink.MAV_CMD_DO_SET_MODE, 0,
+        #    0, mode_id, 0, 0, 0, 0, 0) or:
+        # self.the_connection.set_mode(mode_id) or:
+        self.the_connection.mav.set_mode_send(
+            self.the_connection.target_system,
+            mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED,
+            mode_id)
+
     #Will parse into specific modes in final version
-    def changemode(self):
+    def depth_hold(self):
         msg = self.the_connection.recv_match(type = 'HEARTBEAT', blocking = False)
         if msg:
             mode = mavutil.mode_string_v10(msg)
@@ -155,7 +181,7 @@ class Sub:
         self.look_at(-90)
 
     def look_forward(self) -> None:
-        self.look_at(10)
+        self.look_at(-20)
 
     def open_gripper(self) -> None:
         self.set_servo_pwm(1, 2500)
