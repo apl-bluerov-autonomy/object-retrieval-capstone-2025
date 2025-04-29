@@ -2,6 +2,7 @@ from vehicle import sub
 from vision_full_function_classed import Video, CV #Import for cv system and video stream
 from PID import PID_controller
 import time
+import numpy as np
 
 '''
 open video stream with the axis 
@@ -21,12 +22,16 @@ class brain:
         self.surge_pid = PID_controller('placeholder') #Forward and backward PID controller
         self.throttle_pid = PID_controller('placeholder') #Up and down PID controller
         self.yaw_pid = PID_controller('placeholder') #Yaw PID controller
+        self.tagdetected = False # Flag for tag detection
 
         # States for vehicle control
         # 0: Idle, 1: TagFound, 2: TagClose, 3: Approachable
         self.states = [0, 1, 2, 3]
         self.current_state = 0 # Start in idle state
 
+        # Timer for tag detection loss failsafe
+        self.timer = time.time()
+        self.tag_detection_timeout = 2  # seconds
     # Helper command for updating the state of the vehicle
     # This function will be called in the main loop to update the state of the vehicle
     def update_state(self, state):
@@ -47,6 +52,8 @@ class brain:
             self.approachable()
         else:
             self.idle()
+    def get_state(self):
+        return self.current_state
     
     # No tag has been detected for a while
     def idle(self):
@@ -81,28 +88,103 @@ class brain:
         sub.change_mode('ALT_HOLD')
         self.lateral_pid.range = 50
         self.surge_pid.range = 50
-        self.throttle_pid.range = 50
+        self.throttle_pid.range = 100
         self.yaw_pid.range = 50
         print("vehicle in approachable state")
-    
-    # commands the vehicle to perform a latch
-    def perform_latch(self):
-        self.surge_pid.range = 100 # increase surge range to reach appropriate speed for approach
+
+    def check_timer(self, tag_detected):
+        # Check if the tag has been detected for a while
+        if time.time() - self.timer > self.tag_detection_timeout and not tag_detected:
+            # If the tag has not been detected for a while, go to idle state
+            self.update_state(0)
+            print("Tag detection timeout. Going to idle state.")
+        elif tag_detected:
+            # If the tag is detected, reset the timer
+            self.timer = time.time()
+            print("Tag detected. Resetting timer.")
     
     # Returns PID controlled values for lateral, surge, throttle, and yaw in that order
     # The values in a state-specified range, where 1500 is neutral
-    def get_pwm(self, axis_data):
+    def get_pwm(self, axis_data, target_ranges):
         # Get the PWM values for the vehicle based on the axis data
         # lateral, surge, throttle, yaw
         pwm = [1500, 1500, 1500, 1500]  # Initialize PWM values for each axis
-        pwm[0] = self.lateral_pid.command(axis_data[0], 0, time.time())
-        pwm[1] = self.surge_pid.command(axis_data[1], 0, time.time())
-        pwm[2] = self.throttle_pid.command(axis_data[2], 0, time.time())
-        pwm[3] = self.yaw_pid.command(axis_data[3], 0, time.time())
+        pwm[0] = self.lateral_pid.command(axis_data[0], target_ranges[0], time.time())
+        pwm[1] = self.surge_pid.command(axis_data[1], target_ranges[1], time.time())
+        pwm[2] = self.throttle_pid.command(axis_data[2], target_ranges[2], time.time())
+        pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
         return pwm
     
+def rov_con(brain, sub, axis_data, tagdetected, last_data, approach_timer, latch_attempted):
+    #brain = brain(sub) must be called before this function
 
+    # axis_data = [x, z, y, pitch] - x is left/right, z is forward/backward, y is up/down, pitch is laft/right tilt
+
+    # tag found target z is 1 meter
+    # tag close target z is 0.5 meters
+    # approachable target z is 0.5 meters and pitch is between -5 and 5 degrees
+
+    # This will be held in the main cv loop
+    approach_timer = 0 # Timer for the approach state
+    latch_attempted = False # Flag for latch attempt
+    brain.check_timer(tagdetected) # assume there is a usable detection flag
+
+    current_state = brain.get_state()
+    if tagdetected and not latch_attempted:
+        if current_state == 0: brain.update_state(1) # Tag found
+        elif current_state == 1 and z <= 1: brain.update_state(2) # Tag close
+        elif current_state == 2 and z <= 0.5 and np.abs(pitch) <= 5: brain.update_state(3) # Approachable
+    else: axis_data = last_data
     
+    current_state = brain.get_state()
 
+    # If the tag is detected, move towards the tag and keepthe tag in the center of the field of view
+    if current_state == 1:
+        last_data = axis_data # Save the last axis data for use in the next loop
+        target_ranges = [0, 1, 0, 0] #x, z, y, pitch - only x and z are used for tag found
+        # Get the PWM values for the vehicle based on the axis data
+        pwm = brain.get_pwm(axis_data) # x, z, y, pitch
+        if 0.25 < np.abs(axis_data[2], target_ranges[2]):
+            sub.send_rc(throttle = pwm[2])
+        elif 0.5 < np.abs(axis_data[0], target_ranges[0]):
+            sub.send_rc(lateral = pwm[0])
+        elif 1 < np.abs(axis_data[1], target_ranges[1]):
+            sub.send_rc(forward = pwm[1])
+    
+    elif current_state == 2:
+        last_data = axis_data # Save the last axis data for use in the next loop
+        target_ranges = [0.5, 0.5, 0, 0] #x, z, y, pitch - x, z, and pitch are used for tag close
+        # Get the PWM values for the vehicle based on the axis data
+        pwm = brain.get_pwm(axis_data)
+        if 0.25 < np.abs(axis_data[2]):
+            sub.send_rc(throttle = pwm[2])
+        elif 0.5 < np.abs(axis_data[0]):
+            sub.send_rc(lateral = pwm[0])
+        elif 5 < np.abs(axis_data[3]):
+            sub.send_rc(yaw = pwm[3])
+        elif target_ranges[1] < np.abs(axis_data[1]):
+            sub.send_rc(forward = pwm[1])
+    
+    elif current_state == 3:
+        last_data = axis_data # Save the last axis data for use in the next loop
+        target_ranges = [0, 0, -0.5, 0]
+        # Get the PWM values for the vehicle based on the axis data
+        pwm = brain.get_pwm(axis_data)
+        if tagdetected and target_ranges[2] < axis_data[2]:
+            sub.send_rc(throttle = pwm[2])
+            approach_timer = time.time()
+            print("starting the approach timer!")
 
+        elif time.time() - approach_timer > 1 and not latch_attempted:
+            sub.send_rc(forward = 100)
+            if time.time() - approach_timer > 2:
+                latch_attempted = True
+                sub.clear_motion()
+                print("latch attempted - you have 3 seconds to cancel latch deployment")
 
+        elif time.time() - approach_timer > 5 and latch_attempted:
+            print("latch deployed")
+            brain.update_state(0)
+            approach_timer = 0
+
+    return last_data, latch_attempted, approach_timer
