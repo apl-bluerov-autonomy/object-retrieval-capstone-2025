@@ -14,8 +14,6 @@ Get axis data from the detected
 # to move the AUV. 
 class brain:
     def __init__(self, sub):
-        # Initialize the Sub
-        self.sub = sub
 
         # Initialize pid controllers
         self.lateral_pid = PID_controller('placeholder') #Side to side PID controller
@@ -23,6 +21,7 @@ class brain:
         self.throttle_pid = PID_controller('placeholder') #Up and down PID controller
         self.yaw_pid = PID_controller('placeholder') #Yaw PID controller
         self.tagdetected = False # Flag for tag detection
+        self.sub = sub # curious if need to move any commands here out of the brain and into the main loop
 
         # States for vehicle control
         # 0: Idle, 1: TagFound, 2: TagClose, 3: Approachable
@@ -115,8 +114,9 @@ class brain:
         pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
         return pwm
     
-def rov_con(brain, sub, axis_data, tagdetected, last_data, approach_timer, latch_attempted):
-    #brain = brain(sub) must be called before this function
+def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted):
+    # brain = brain(sub) must be called before this function
+    # ADD IN CLEAR MOTION STATEMENTS FOR LACK OF TAG DETECTION
 
     # axis_data = [x, z, y, pitch] - x is left/right, z is forward/backward, y is up/down, pitch is laft/right tilt
 
@@ -129,18 +129,22 @@ def rov_con(brain, sub, axis_data, tagdetected, last_data, approach_timer, latch
     latch_attempted = False # Flag for latch attempt
     brain.check_timer(tagdetected) # assume there is a usable detection flag
 
+    # Keep in the function
+
     current_state = brain.get_state()
     if tagdetected and not latch_attempted:
         if current_state == 0: brain.update_state(1) # Tag found
         elif current_state == 1 and z <= 1: brain.update_state(2) # Tag close
         elif current_state == 2 and z <= 0.5 and np.abs(pitch) <= 5: brain.update_state(3) # Approachable
-    else: axis_data = last_data
+    elif not tagdetected and not latch_attempted: 
+        sub.clear_motion() # Clear motion if no tag is detected
+        print("Tag not detected. Clearing motion.")
+        return last_data, latch_attempted, approach_timer # Return the last data and flags
     
     current_state = brain.get_state()
 
     # If the tag is detected, move towards the tag and keepthe tag in the center of the field of view
     if current_state == 1:
-        last_data = axis_data # Save the last axis data for use in the next loop
         target_ranges = [0, 1, 0, 0] #x, z, y, pitch - only x and z are used for tag found
         # Get the PWM values for the vehicle based on the axis data
         pwm = brain.get_pwm(axis_data, target_ranges, time.time()) # x, z, y, pitch
@@ -187,4 +191,4 @@ def rov_con(brain, sub, axis_data, tagdetected, last_data, approach_timer, latch
             brain.update_state(0)
             approach_timer = 0
 
-    return last_data, latch_attempted, approach_timer
+    return latch_attempted, approach_timer
