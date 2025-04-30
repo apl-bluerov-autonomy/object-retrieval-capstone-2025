@@ -59,6 +59,14 @@ class PID_controller:
         sign_error = self.sign(self.error)
         sign_pwm_prev = self.sign(self.prev_pwm)
         return ( (self.isSat) and (sign_error == sign_pwm_prev) )
+    
+    def update_gains(self, kp, ki, kd):
+        '''
+        This function updates the gains of the controller.
+        '''
+        self.kp = kp
+        self.ki = ki
+        self.kd = kd
 
     
     def command(self, meas, target, t):

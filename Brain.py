@@ -119,6 +119,8 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted)
     # ADD IN CLEAR MOTION STATEMENTS FOR LACK OF TAG DETECTION
 
     # axis_data = [x, z, y, pitch] - x is left/right, z is forward/backward, y is up/down, pitch is laft/right tilt
+    # x: right - positive, y: downward - positive, z: positive facing outward out of the camera
+    # pitch: counterclockwise (right to the center) - positive  
 
     # tag found target z is 1 meter
     # tag close target z is 0.5 meters

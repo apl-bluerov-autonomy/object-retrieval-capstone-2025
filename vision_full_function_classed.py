@@ -112,6 +112,13 @@ def detect_tags(frame_queue, result_queue):
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         tags = detector.detect(gray)
+
+        tagdetected = len(tags) > 0 # if any tags are detected, set flag to True
+        if tagdetected:
+            print(f"Number of tags detected: {len(tags)}")
+        else:
+            print("No tags detected!")
+
         results = []
 
         for tag in tags:
@@ -120,7 +127,7 @@ def detect_tags(frame_queue, result_queue):
             if success:
                 results.append((tag.tag_id, corners, rvec, tvec))
 
-        result_queue.put(results)
+        result_queue.put((results, tagdetected))
         
         frame_count += 1
         if frame_count % 30 == 0: # every 30 frames
@@ -178,7 +185,7 @@ if __name__ == "__main__":
                 frame_queue.put(frame)
 
             if not result_queue.empty():
-                detections = result_queue.get() # includes all tags detected in the frame
+                detections, tagdetected = result_queue.get() # includes all tags detected in the frame
 
                 # data will be extracted from the detection results below then pass into PID controller directly?? 
                 for tag_id, corners, rvec, tvec in detections:
@@ -213,6 +220,11 @@ if __name__ == "__main__":
 
                     cv2.putText(frame, f"RPY: {roll:.1f}, {pitch:.1f}, {yaw:.1f} deg", (center[0] + 120, center[1] + 60),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+
+
+                    # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
+                    axis_data = [x, z, y, pitch]
+
 
 
             cv2.imshow("ROV Stream Real Time AprilTag Detection", frame)
