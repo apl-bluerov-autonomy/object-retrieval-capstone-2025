@@ -177,6 +177,7 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted)
     latch_attempted = False # Flag for latch attempt
     brain.check_timer(tagdetected) # assume there is a usable detection flag
     z = axis_data[1]
+    sub.look_forward()
 
     # Keep in the function
 
@@ -197,6 +198,7 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted)
         target_ranges = [0, 1, 0, 0] #x, z, y, pitch - only x and z are used for tag found
         # Get the PWM values for the vehicle based on the axis data
         pwm = brain.get_pwm(axis_data, target_ranges, time.time()) # x, z, y, pitch
+        sub.ensure_armed()
         if 0.25 < np.abs(axis_data[2], target_ranges[2]):
             sub.send_rc(throttle = pwm[2])
         elif 0.5 < np.abs(axis_data[0], target_ranges[0]):
