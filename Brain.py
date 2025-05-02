@@ -113,7 +113,8 @@ class brain:
         pwm[2] = self.throttle_pid.command(axis_data[2], target_ranges[2], time.time())
         pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
         return pwm
-    
+
+#Function has been moved to vision_full_function_classed.py
 def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted):
     # brain = brain(sub) must be called before this function
     # ADD IN CLEAR MOTION STATEMENTS FOR LACK OF TAG DETECTION
