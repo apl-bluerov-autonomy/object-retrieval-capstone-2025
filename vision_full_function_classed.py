@@ -185,9 +185,11 @@ if __name__ == "__main__":
                 frame_queue.put(frame)
 
             if not result_queue.empty():
-                detections, tagdetected = result_queue.get() # includes all tags detected in the frame
+                detections, tagdetected = result_queue.get()
 
-                # data will be extracted from the detection results below then pass into PID controller directly?? 
+                # the control logic can go outside the below for loop to access the selected tag data
+                pick_tag = None
+                smallest_pitch = None
                 for tag_id, corners, rvec, tvec in detections:
                     # draw the tag boundary
                     for i in range(4):
@@ -221,10 +223,17 @@ if __name__ == "__main__":
                     cv2.putText(frame, f"RPY: {roll:.1f}, {pitch:.1f}, {yaw:.1f} deg", (center[0] + 120, center[1] + 60),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
 
+                    pitch_abs = np.abs(pitch)
+                    if smallest_pitch is None or pitch_abs < smallest_pitch:
+                        smallest_pitch = pitch_abs
+                        # pick the tag with the smallest pitch
+                        pick_tag_data = [x, z, y, pitch]
 
+                
+                if pick_tag_data is not None:
+                    x, y, z, pitch = pick_tag_data
                     # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
                     axis_data = [x, z, y, pitch]
-
 
 
             cv2.imshow("ROV Stream Real Time AprilTag Detection", frame)
