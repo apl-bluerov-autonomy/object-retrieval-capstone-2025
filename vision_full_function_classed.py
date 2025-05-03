@@ -160,8 +160,8 @@ def draw_axis(frame, rvec, tvec):
         cv2.line(frame, tuple(img_points[0]), tuple(img_points[3]), (255, 0, 0), 3)  # Z-axis (blue)
 
 #Control system for operating the rov alongside april tag frame calculations
-def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted):
-    # brain = brain(sub) must be called before this function
+def rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, latch_attempted):
+    # state_machine = state_machine(sub) must be called before this function
     # ADD IN CLEAR MOTION STATEMENTS FOR LACK OF TAG DETECTION
 
     # axis_data = [x, z, y, pitch] - x is left/right, z is forward/backward, y is up/down, pitch is laft/right tilt
@@ -175,56 +175,59 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted)
     # This will be held in the main cv loop
     approach_timer = 0 # Timer for the approach state
     latch_attempted = False # Flag for latch attempt
-    brain.check_timer(tagdetected) # assume there is a usable detection flag
+    state_machine.check_timer(tagdetected) # assume there is a usable detection flag
     z = axis_data[1]
-    sub.look_forward()
 
     # Keep in the function
 
-    current_state = brain.get_state()
+    current_state = state_machine.get_state()
     if tagdetected and not latch_attempted:
-        if current_state == 0: brain.update_state(1) # Tag found
-        elif current_state == 1 and z <= 1: brain.update_state(2) # Tag close
-        elif current_state == 2 and z <= 0.5 and np.abs(pitch) <= 5: brain.update_state(3) # Approachable
+        if z > 1: state_machine.update_state(1) # Tag detected
+        elif current_state == 1 and z <= 1: state_machine.update_state(2) # Tag close
+        elif current_state == 2 and z <= 0.5 and np.abs(pitch) <= 5: state_machine.update_state(3) # Approachable
     elif not tagdetected and not latch_attempted: 
         sub.clear_motion() # Clear motion if no tag is detected
         print("Tag not detected. Clearing motion.")
         return last_data, latch_attempted, approach_timer # Return the last data and flags
     
-    current_state = brain.get_state()
+    current_state = state_machine.get_state()
 
     # If the tag is detected, move towards the tag and keepthe tag in the center of the field of view
     if current_state == 1:
         target_ranges = [0, 1, 0, 0] #x, z, y, pitch - only x and z are used for tag found
         # Get the PWM values for the vehicle based on the axis data
-        pwm = brain.get_pwm(axis_data, target_ranges, time.time()) # x, z, y, pitch
-        sub.ensure_armed()
-        if 0.25 < np.abs(axis_data[2], target_ranges[2]):
-            sub.send_rc(throttle = pwm[2])
-        elif 0.5 < np.abs(axis_data[0], target_ranges[0]):
-            sub.send_rc(lateral = pwm[0])
-        elif 1 < np.abs(axis_data[1], target_ranges[1]):
-            sub.send_rc(forward = pwm[1])
+        #sub.close_gripper()
+        pwm = state_machine.get_pwm(axis_data, target_ranges) # x, z, y, pitch
+        #if 0.25 < np.abs(axis_data[2] - target_ranges[2]):
+            #sub.send_rc(throttle = pwm[2])
+        #if 0.5 < np.abs(axis_data[0] - target_ranges[0]):
+            #sub.send_rc(lateral = pwm[0])
+
+        if 5 < np.abs(axis_data[3] - target_ranges[3]):
+            sub.send_rc(yaw = pwm[3])
+        #elif 1 < np.abs(axis_data[1] - target_ranges[1]):
+            #sub.send_rc(forward = pwm[1])
     
-    elif current_state == 2:
+    elif current_state == 2:    
         last_data = axis_data # Save the last axis data for use in the next loop
         target_ranges = [0.5, 0.5, 0, 0] #x, z, y, pitch - x, z, and pitch are used for tag close
         # Get the PWM values for the vehicle based on the axis data
-        pwm = brain.get_pwm(axis_data, target_ranges, time.time())
-        if 0.25 < np.abs(axis_data[2]):
+        pwm = state_machine.get_pwm(axis_data, target_ranges)
+        #sub.open_gripper()
+        if 0.25 < np.abs(axis_data[2] - target_ranges[2]):
             sub.send_rc(throttle = pwm[2])
-        elif 0.5 < np.abs(axis_data[0]):
+        elif 0.5 < np.abs(axis_data[0] - target_ranges[0]):
             sub.send_rc(lateral = pwm[0])
-        elif 5 < np.abs(axis_data[3]):
+        elif 5 < np.abs(axis_data[3] - target_ranges[3]):
             sub.send_rc(yaw = pwm[3])
-        elif target_ranges[1] < np.abs(axis_data[1]):
+        elif target_ranges[1] < np.abs(axis_data[1] - target_ranges[1]):
             sub.send_rc(forward = pwm[1])
     
     elif current_state == 3:
         last_data = axis_data # Save the last axis data for use in the next loop
         target_ranges = [0, 0, -0.5, 0]
         # Get the PWM values for the vehicle based on the axis data
-        pwm = brain.get_pwm(axis_data, target_ranges, time.time())
+        pwm = state_machine.get_pwm(axis_data, target_ranges)
         if tagdetected and target_ranges[2] < axis_data[2]:
             sub.send_rc(throttle = pwm[2])
             approach_timer = time.time()
@@ -239,7 +242,7 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted)
 
         elif time.time() - approach_timer > 5 and latch_attempted:
             print("latch deployed")
-            brain.update_state(0)
+            state_machine.update_state(0)
             approach_timer = 0
 
     return latch_attempted, approach_timer
@@ -254,7 +257,7 @@ if __name__ == "__main__":
     detection_process.start()
 
     sub = Sub()
-    brain = brain(sub)
+    state_machine = brain(sub)
     latch_attempted = False
     approach_timer = 0
 
@@ -279,7 +282,7 @@ if __name__ == "__main__":
                 detections, tagdetected = result_queue.get()
 
                 # the control logic can go outside the below for loop to access the selected tag data
-                pick_tag = None
+                pick_tag_data = None
                 smallest_pitch = None
                 for tag_id, corners, rvec, tvec in detections:
                     # draw the tag boundary
@@ -319,13 +322,16 @@ if __name__ == "__main__":
                         smallest_pitch = pitch_abs
                         # pick the tag with the smallest pitch
                         pick_tag_data = [x, z, y, pitch]
+                    
+                    # axis_data = [x, z, y, pitch]
+                    # latch_attempted, approach_timer = rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, latch_attempted)
 
-                
                 if pick_tag_data is not None:
-                    x, y, z, pitch = pick_tag_data
+                    x, z, y, pitch = pick_tag_data
                     # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
                     axis_data = [x, z, y, pitch]
-                    latch_attempted, approach_timer = rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted)
+                    latch_attempted, approach_timer = rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, latch_attempted)
+                    print("reached control logic here")
 
 
             cv2.imshow("ROV Stream Real Time AprilTag Detection", frame)

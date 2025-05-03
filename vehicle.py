@@ -211,16 +211,16 @@ class Sub:
         '''
         # Set default values for rc channels if not specified
         rc_channel_values = (
-            pitch if pitch is not None else 1500 if rcin1 == 65535 else rcin1,
-            roll if roll is not None else 1500 if rcin2 == 65535 else rcin2,
-            throttle if throttle is not None else 1500 if rcin3 == 65535 else rcin3,
-            yaw if yaw is not None else 1500 if rcin4 == 65535 else rcin4,
-            forward if forward is not None else 1500 if rcin5 == 65535 else rcin5,
-            lateral if lateral is not None else 1500 if rcin6 == 65535 else rcin6,
-            camera_pan or rcin7,
-            camera_tilt or rcin8,
-            lights1 or rcin9,
-            lights2 or rcin10,
+            pitch        or rcin1,
+            roll         or rcin2,
+            throttle     or rcin3,
+            yaw          or rcin4,
+            forward      or rcin5,
+            lateral      or rcin6,
+            camera_pan   or rcin7,
+            camera_tilt  or rcin8,
+            lights1      or rcin9,
+            lights2      or rcin10,
             video_switch or rcin11,
             rcin12, rcin13, rcin14, rcin15, rcin16, rcin17, rcin18
         )

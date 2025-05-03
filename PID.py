@@ -24,6 +24,7 @@ class PID_controller:
         self.isClamped = False
         self.pwm_max = range / 2
         self.pwm_min = - range / 2
+        self.pwm = 0
 
     def sign(self, val):
         '''
@@ -99,7 +100,8 @@ class PID_controller:
 
         # PWM Calculation
         pwm_ideal = pwm_proportional + pwm_integral + pwm_derivative
-        self.pwm = self.saturate(self, pwm_ideal)
+        self.pwm = self.saturate(pwm_ideal)
         self.isClamped = self.clamp()
 
-        return 1500 + self.pwm
+
+        return 1500 + round(self.pwm)
