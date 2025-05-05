@@ -64,20 +64,20 @@ class brain:
         #self.sub.changemode('ALT_HOLD')
         self.sub.look_forward()
         self.sub.ensure_armed()
-        self.lateral_pid.range = 200
-        self.surge_pid.range = 200
-        self.throttle_pid.range = 200
-        self.yaw_pid.range = 50
+        self.lateral_pid.range = 100
+        self.surge_pid.range = 100
+        self.throttle_pid.range = 125
+        self.yaw_pid.range = 30
         print("vehicle in tag found state")
     
     # Tag is close to the vehicle and is in the field of view
     def tag_close(self):
         # Vehicle is in the tag close state, pilot can control the vehicle using the joystick and QGroundControl
         #self.sub.changemode('ALT_HOLD')
-        self.lateral_pid.range = 100
-        self.surge_pid.range = 100
-        self.throttle_pid.range = 100
-        self.yaw_pid.range = 50
+        self.lateral_pid.range = 75
+        self.surge_pid.range = 75
+        self.throttle_pid.range = 125
+        self.yaw_pid.range = 15
         print("vehicle in tag close state")
     
     # Tag is in the field of view and the vehicle is close to the tag
@@ -85,10 +85,10 @@ class brain:
     def approachable(self):
         # Vehicle is in the approachable state, pilot can control the vehicle using the joystick and QGroundControl
         #self.sub.changemode('ALT_HOLD')
-        self.lateral_pid.range = 50
-        self.surge_pid.range = 50
-        self.throttle_pid.range = 100
-        self.yaw_pid.range = 50
+        self.lateral_pid.range = 25
+        self.surge_pid.range = 25
+        self.throttle_pid.range = 125
+        self.yaw_pid.range = 10
         print("vehicle in approachable state")
 
     def check_timer(self, tag_detected):
@@ -113,4 +113,5 @@ class brain:
         pwm[1] = self.surge_pid.command(axis_data[1], target_ranges[1], time.time())
         pwm[2] = self.throttle_pid.command(axis_data[2], target_ranges[2], time.time())
         pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
+        pwm[4] = self.yaw_pid.command(axis_data[4], target_ranges[4], time.time())
         return pwm
