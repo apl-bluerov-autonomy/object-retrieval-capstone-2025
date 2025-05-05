@@ -277,6 +277,8 @@ if __name__ == "__main__":
         if frame is not None:
             if not frame_queue.full():
                 frame_queue.put(frame)
+            
+            frame_center = (frame.shape[1] // 2, frame.shape[0] // 2)
 
             if not result_queue.empty():
                 detections, tagdetected = result_queue.get()
@@ -293,8 +295,9 @@ if __name__ == "__main__":
 
 
                     # draw detected ID
-                    center = tuple(np.mean(corners, axis=0).astype(int))
-                    cv2.putText(frame, f"ID: {tag_id}", (center[0] + 120, center[1]), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+                    tag_center = tuple(np.mean(corners, axis=0).astype(int)) # tag center
+                    
+                    cv2.putText(frame, f"ID: {tag_id}", (tag_center[0] + 120, tag_center[1]), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
 
 
                     # Draw 3D Axis
@@ -304,7 +307,7 @@ if __name__ == "__main__":
                     # get translation (position)
                     x, y, z = tvec.flatten()
 
-                    cv2.putText(frame, f"XYZ: {x:.2f}, {y:.2f}, {z:.2f}m", (center[0] + 120, center[1] + 30),
+                    cv2.putText(frame, f"XYZ: {x:.2f}, {y:.2f}, {z:.2f}m", (tag_center[0] + 120, tag_center[1] + 30),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
 
 
@@ -314,22 +317,30 @@ if __name__ == "__main__":
                     pitch = np.arcsin(-rmat[2, 0]) * 180 / np.pi
                     roll = np.arctan2(rmat[2, 1], rmat[2, 2]) * 180 / np.pi
 
-                    cv2.putText(frame, f"RPY: {roll:.1f}, {pitch:.1f}, {yaw:.1f} deg", (center[0] + 120, center[1] + 60),
+                    cv2.putText(frame, f"RPY: {roll:.1f}, {pitch:.1f}, {yaw:.1f} deg", (tag_center[0] + 120, tag_center[1] + 60),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+
+
+                    # get the pixel offset from the center of the frame to tag's center
+                    px_distance = frame_center[0] - tag_center[0] # x-axis, negative when tag is to the right
+
+                    # also get the relative angle
+                    # fx = CAMERA_MATRIX[0, 0] # x focal length 
+                    # relative_angle = np.arctan(px_distance/fx) * 180 / np.pi
 
                     pitch_abs = np.abs(pitch)
                     if smallest_pitch is None or pitch_abs < smallest_pitch:
                         smallest_pitch = pitch_abs
                         # pick the tag with the smallest pitch
-                        pick_tag_data = [x, z, y, pitch]
+                        pick_tag_data = [x, z, y, pitch, px_distance]
                     
                     # axis_data = [x, z, y, pitch]
                     # latch_attempted, approach_timer = rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, latch_attempted)
 
                 if pick_tag_data is not None:
-                    x, z, y, pitch = pick_tag_data
+                    x, z, y, pitch, px_distance = pick_tag_data
                     # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
-                    axis_data = [x, z, y, pitch]
+                    axis_data = [x, z, y, pitch, px_distance]
                     latch_attempted, approach_timer = rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, latch_attempted)
                     print("reached control logic here")
 
