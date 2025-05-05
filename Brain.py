@@ -15,9 +15,9 @@ class brain:
 
         # Initialize pid controllers
         self.lateral_pid = PID_controller(50, 0, 0, 200) #Side to side PID controller
-        self.surge_pid = PID_controller(50, 0, 0, 200) #Forward and backward PID controller
+        self.surge_pid = PID_controller(-50, 0, 0, 200) #Forward and backward PID controller
         self.throttle_pid = PID_controller(50, 0, 0, 200) #Up and down PID controller
-        self.yaw_pid = PID_controller(10, 0, 0, 50) #Yaw PID controller
+        self.yaw_pid = PID_controller(-10, 0, 0, 50) #Yaw PID controller
         self.tagdetected = False # Flag for tag detection
         self.sub = sub # curious if need to move any commands here out of the brain and into the main loop
 
@@ -64,8 +64,8 @@ class brain:
         #self.sub.changemode('ALT_HOLD')
         self.sub.look_forward()
         self.sub.ensure_armed()
-        self.lateral_pid.range = 100
-        self.surge_pid.range = 100
+        self.lateral_pid.range = 50
+        self.surge_pid.range = 50
         self.throttle_pid.range = 125
         self.yaw_pid.range = 30
         print("vehicle in tag found state")
@@ -74,8 +74,8 @@ class brain:
     def tag_close(self):
         # Vehicle is in the tag close state, pilot can control the vehicle using the joystick and QGroundControl
         #self.sub.changemode('ALT_HOLD')
-        self.lateral_pid.range = 75
-        self.surge_pid.range = 75
+        self.lateral_pid.range = 50
+        self.surge_pid.range = 50
         self.throttle_pid.range = 125
         self.yaw_pid.range = 15
         print("vehicle in tag close state")
@@ -108,7 +108,7 @@ class brain:
     def get_pwm(self, axis_data, target_ranges):
         # Get the PWM values for the vehicle based on the axis data
         # lateral, surge, throttle, yaw
-        pwm = [1500, 1500, 1500, 1500]  # Initialize PWM values for each axis
+        pwm = [1500, 1500, 1500, 1500, 1500]  # Initialize PWM values for each axis
         pwm[0] = self.lateral_pid.command(axis_data[0], target_ranges[0], time.time())
         pwm[1] = self.surge_pid.command(axis_data[1], target_ranges[1], time.time())
         pwm[2] = self.throttle_pid.command(axis_data[2], target_ranges[2], time.time())
