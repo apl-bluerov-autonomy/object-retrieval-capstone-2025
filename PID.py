@@ -88,7 +88,7 @@ class PID_controller:
         self.t0 = t
 
         # Error + Porportiona and Derivative Control Efforts
-        self.error = meas - target
+        self.error = target - meas
         self.derivative = ((self.error - self.prev_error) / dt )
         pwm_derivative = self.kd * self.derivative
         pwm_proportional = self.kp * self.error

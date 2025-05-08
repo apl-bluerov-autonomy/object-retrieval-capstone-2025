@@ -185,32 +185,40 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted)
     if tagdetected and not latch_attempted:
         if z > 1: brain.update_state(1) # Tag found
         elif z <= 1: brain.update_state(2) # Tag close
-        elif (current_state == 2 and z <= 0.5 and .05 > np.abs(axis_data[2]) 
-              and .05 > np.abs(axis_data[0]) and 200 > np.abs(axis_data[4]) and 5 > np.abs(axis_data[3])): brain.update_state(3) # Approachable
+        # elif (current_state == 2 and z <= 0.5 and 0.8 > np.abs(axis_data[2]) 
+        #       and .8 > np.abs(axis_data[0]) and 300 > np.abs(axis_data[4]) and 10 > np.abs(axis_data[3])): brain.update_state(3) # Approachable
     elif not tagdetected and not latch_attempted: 
         sub.clear_motion() # Clear motion if no tag is detected
         print("Tag not detected. Clearing motion.")
-        return last_data, latch_attempted, approach_timer # Return the last data and flags
+        return latch_attempted, approach_timer # Return the last data and flags
     
     current_state = brain.get_state()
 
     # If the tag is detected, move towards the tag and keepthe tag in the center of the field of view
     if current_state == 1 or 2:
-        target_ranges = [0, 0.25, 0, 0, 0] #x, z, y, pitch, pixel_distance - only x and z are used for tag found
+        target_ranges = [0, 0, 0, 0, 0] #x, z, y, pitch, pixel_distance - only x and z are used for tag found
         # Get the PWM values for the vehicle based on the axis data
-        pwm = brain.get_pwm(axis_data, target_ranges, time.time()) # x, z, y, pitch
+        pwm = brain.get_pwm(axis_data, target_ranges) # x, z, y, pitch
+        sub.ensure_armed()
         #if x and y axis is withiin 5 cm, and the tag is wihtin 200 pixels of the center of video, send surge
-        if .05 > np.abs(axis_data[2]) and .05 > np.abs(axis_data[0]) and 200 > np.abs(axis_data[4]):
-            sub.send_rc(forward = pwm[1])
+        if 0.8 > np.abs(axis_data[2]) and 0.8 > np.abs(axis_data[0]) and 300 > np.abs(axis_data[4]):
+            sub.clear_motion()
+            sub.send_rc(lateral = pwm[0], yaw = pwm[4])
+            #sub.send_rc(forward = pwm[1])
+            # print("")
         else: # get the rov onto the approach track
-            sub.send_rc(throttle = pwm[2], lateral = pwm[0], yaw = pwm[4])
+            #sub.send_rc(throttle = pwm[2], lateral = pwm[0], yaw = pwm[4])
+            sub.clear_motion()
+            sub.send_rc(lateral = pwm[0], yaw = pwm[4])
     
     elif current_state == 3:
         last_data = axis_data # Save the last axis data for use in the next loop
-        target_ranges = [0, 0, -0.5, 0, 0]
+        target_ranges = [0, 0, 0.2, 0, 0]
         # Get the PWM values for the vehicle based on the axis data
-        pwm = brain.get_pwm(axis_data, target_ranges, time.time())
+        sub.ensure_armed()
+        pwm = brain.get_pwm(axis_data, target_ranges)
         if tagdetected and target_ranges[2] < axis_data[2]:
+            sub.clear_motion()
             sub.send_rc(throttle = pwm[2])
             approach_timer = time.time()
             print("starting the approach timer!")
@@ -306,9 +314,13 @@ if __name__ == "__main__":
                     # get the pixel offset from the center of the frame to tag's center
                     px_distance = frame_center[0] - tag_center[0] # x-axis, negative when tag is to the right
 
+                    if px_distance is None:
+                        print("px_distance is none!!!")
                     # also get the relative angle
                     # fx = CAMERA_MATRIX[0, 0] # x focal length 
                     # relative_angle = np.arctan(px_distance/fx) * 180 / np.pi
+                    else:
+                        print("px_distance:", px_distance)
 
                     pitch_abs = np.abs(pitch)
                     if smallest_pitch is None or pitch_abs < smallest_pitch:
@@ -321,6 +333,7 @@ if __name__ == "__main__":
 
                 if pick_tag_data is not None:
                     x, z, y, pitch, px_distance = pick_tag_data
+                    # print(px_distance)
                     # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
                     axis_data = [x, z, y, pitch, px_distance]
                     latch_attempted, approach_timer = rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, latch_attempted)
