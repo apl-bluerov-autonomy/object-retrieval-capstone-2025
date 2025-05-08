@@ -3,10 +3,8 @@ import sys
 import weakref
 from functools import wraps
 from functools import partial
-from contextlib import contextmanager
 from mavactive import mavactive, mavutil, mavlink
 import time
-
 import logging
 
 logging.NOTE = logging.INFO - 5
@@ -134,6 +132,7 @@ class Sub:
             mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED,
             mode_id)
     
+    #@patrickelectric
     def set_servo_pwm(self, servo_n, microseconds):
         """ Sets AUX 'servo_n' output PWM pulse-width.
 
@@ -190,6 +189,14 @@ class Sub:
         self.set_servo_pwm(1, 900)
 
     #https://gist.github.com/ES-Alexander/ee1dd479dd728b7cef1bf936f9114e71#file-rc_override_example-py-L101-L105 
+    """ Copyright 2022 ES-Alexander
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+    """
     def send_rc(self, rcin1=65535, rcin2=65535, rcin3=65535, rcin4=65535,
                 rcin5=65535, rcin6=65535, rcin7=65535, rcin8=65535,
                 rcin9=65535, rcin10=65535, rcin11=65535, rcin12=65535,
