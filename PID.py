@@ -1,5 +1,7 @@
 # flake8: noqa
 import time
+import datetime
+import csv
 class PID_controller:
     '''
     A simple PID controller. The user needs to provide the following
@@ -10,7 +12,7 @@ class PID_controller:
     4. range: The range of the PWM signal. This is used to determine
        the maximum and minimum PWM values.
     '''
-    def __init__(self, kp, ki, kd, range):
+    def __init__(self, kp, ki, kd, range, type):
         self.kp = kp
         self.ki = ki
         self.kd = kd
@@ -25,6 +27,19 @@ class PID_controller:
         self.pwm_max = range / 2
         self.pwm_min = - range / 2
         self.pwm = 0
+
+        self.type = type
+        current_time = datetime.datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
+
+        file_name = f"PID_{self.type}_{current_time}.csv"
+        with open(file_name, 'w', newline='') as csvfile:
+            fieldnames = ['Time', 'PWM', 'Error', 'Integral', 'Derivative', 'Saturated', 'Clamped', 'Measurement', 'PWM_ideal', 'PWM_error', 'PWM_derivative', 'PWM_integral']
+            writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+            writer.writeheader()
+            self.writer = writer
+
+
+
 
     def sign(self, val):
         '''
@@ -100,8 +115,24 @@ class PID_controller:
 
         # PWM Calculation
         pwm_ideal = pwm_proportional + pwm_integral + pwm_derivative
-        self.pwm = self.saturate(pwm_ideal)
+        pwm_send = self.saturate(pwm_ideal)
         self.isClamped = self.clamp()
+        self.pwm = 1500 + pwm_send
 
+        # Write to CSV
+        self.writer.writerow({
+            'Time': t,
+            'PWM': self.pwm,
+            'Error': self.error,
+            'Integral': self.integral,
+            'Derivative': self.derivative,
+            'Saturated': self.isSat,
+            'Clamped': self.isClamped,
+            'Measurement': meas,
+            'PWM_ideal': pwm_ideal,
+            'PWM_error': pwm_proportional,
+            'PWM_derivative': pwm_derivative,
+            'PWM_integral': pwm_integral
+        })
 
-        return 1500 + round(self.pwm)
+        return self.pwm
