@@ -2,6 +2,7 @@
 import time
 import datetime
 import csv
+import os
 class PID_controller:
     '''
     A simple PID controller. The user needs to provide the following
@@ -31,7 +32,12 @@ class PID_controller:
         self.type = type
         current_time = datetime.datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
 
-        file_name = f"PID_{self.type}_{current_time}.csv"
+        # Create data directory if it doesn't exist
+        data_dir = "pid_data"
+        os.makedirs(data_dir, exist_ok=True)
+    
+        # Create file in the data directory
+        file_name = f"{data_dir}/PID_{self.type}_{current_time}.csv"
         with open(file_name, 'w', newline='') as csvfile:
             fieldnames = ['Time', 'PWM', 'Error', 'Integral', 'Derivative', 'Saturated', 'Clamped', 'Measurement', 'PWM_ideal', 'PWM_error', 'PWM_derivative', 'PWM_integral']
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
