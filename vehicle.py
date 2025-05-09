@@ -46,19 +46,19 @@ class Sub:
             time.sleep(0.5)
 
     def arm(self):
-        self.the_connection.mav.command_long_send(self.the_connection.target_system, self.the_connection.target_component, 
-                                            mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0, 1, 0, 0, 0, 0, 0, 0)
+        #self.the_connection.mav.command_long_send(self.the_connection.target_system, self.the_connection.target_component, 
+        #                                    mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0, 1, 0, 0, 0, 0, 0, 0)
 
         print("Waiting for the vehicle to arm")
-        self.the_connection.motors_armed_wait()
+        #self.the_connection.motors_armed_wait()
         print('Armed!')
 
     #From @patrickelectric
     def ensure_armed(func):
         @wraps(func)
         def wrapper(self, *args, **kwargs):
-            if not self.is_vehicle_armed():
-                self.force_arm()
+            #if not self.is_vehicle_armed():
+                #self.force_arm()
             return func(self, *args, **kwargs)
         return wrapper
 
@@ -233,10 +233,10 @@ class Sub:
         )
         logging.info(f'send_rc')
         logging.debug(rc_channel_values)
-        self.the_connection.mav.rc_channels_override_send(
+        """ self.the_connection.mav.rc_channels_override_send(
             *self.target,
             *rc_channel_values
-        )
+        ) """
 
     def clear_motion(self, stopped_pwm=1500):
         ''' Sets all 6 motion direction RC inputs to 'stopped_pwm'. '''

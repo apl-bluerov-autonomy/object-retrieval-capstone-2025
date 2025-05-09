@@ -14,12 +14,13 @@ class brain:
     def __init__(self, sub):
 
         # Initialize pid controllers
-        self.lateral_pid = PID_controller(50, 0, 0, 200) #Side to side PID controller
-        self.surge_pid = PID_controller(-50, 0, 0, 200) #Forward and backward PID controller
-        self.throttle_pid = PID_controller(50, 0, 0, 200) #Up and down PID controller
-        self.yaw_pid = PID_controller(-10, 0, 0, 50) #Yaw PID controller
+        self.lateral_pid = PID_controller(-50, 0, 0, 200, 'lateral') #Side to side PID controller
+        self.surge_pid = PID_controller(-50, 0, 0, 200, 'thrust') #Forward and backward PID controller
+        self.throttle_pid = PID_controller(50, 0, 0, 200, 'throttle') #Up and down PID controller
+        self.yaw_pid = PID_controller(4, 0, 0, 50, 'yaw') #Yaw PID controller
         self.tagdetected = False # Flag for tag detection
         self.sub = sub # curious if need to move any commands here out of the brain and into the main loop
+        self.controllers = [self.lateral_pid, self.surge_pid, self.throttle_pid, self.yaw_pid]
 
         # States for vehicle control
         # 0: Idle, 1: TagFound, 2: TagClose, 3: Approachable
@@ -89,7 +90,6 @@ class brain:
         self.surge_pid.range = 25
         self.throttle_pid.range = 125
         self.yaw_pid.range = 10
-        print("vehicle in approachable state")
 
     def check_timer(self, tag_detected):
         # Check if the tag has been detected for a while
@@ -101,7 +101,6 @@ class brain:
         elif tag_detected:
             # If the tag is detected, reset the timer
             self.timer = time.time()
-            print("Tag detected. Resetting timer.")
     
     # Returns PID controlled values for lateral, surge, throttle, and yaw in that order
     # The values in a state-specified range, where 1500 is neutral

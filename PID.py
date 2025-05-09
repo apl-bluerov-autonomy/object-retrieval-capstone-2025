@@ -38,13 +38,16 @@ class PID_controller:
     
         # Create file in the data directory
         file_name = f"{data_dir}/PID_{self.type}_{current_time}.csv"
-        with open(file_name, 'w', newline='') as csvfile:
-            fieldnames = ['Time', 'PWM', 'Error', 'Integral', 'Derivative', 'Saturated', 'Clamped', 'Measurement', 'PWM_ideal', 'PWM_error', 'PWM_derivative', 'PWM_integral']
-            writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-            writer.writeheader()
-            self.writer = writer
+        self.csvfile = open(file_name, 'w', newline='')  # Store the file handle
+        fieldnames = ['Time', 'PWM', 'Error', 'Integral', 'Derivative', 'Saturated', 'Clamped', 'Measurement', 'PWM_ideal', 'PWM_error', 'PWM_derivative', 'PWM_integral']
+        self.writer = csv.DictWriter(self.csvfile, fieldnames=fieldnames)
+        self.writer.writeheader()
 
 
+    def close(self):
+        """Close the file safely when done."""
+        if self.csvfile:
+            self.csvfile.close()
 
 
     def sign(self, val):
@@ -90,7 +93,6 @@ class PID_controller:
         self.ki = ki
         self.kd = kd
 
-    
     def command(self, meas, target, t):
         '''
         This function calculates the PWM value for the controller.
