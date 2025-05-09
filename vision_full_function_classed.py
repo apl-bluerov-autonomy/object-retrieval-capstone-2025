@@ -344,7 +344,14 @@ if __name__ == "__main__":
                     
                     # show current state on the frame
                     current_state =state_machine.get_state()
-                    cv2.putText(frame, f"state: {current_state}", (tag_center[0] + 120, tag_center[1] + 120),
+                    Throttle_pwm = state_machine.throttle_pid.pwm
+                    Yaw_pwm = state_machine.yaw_pid.pwm
+                    Lateral_pwm = state_machine.lateral_pid.pwm
+                    thrust_pwm = state_machine.surge_pid.pwm
+
+                    cv2.putText(frame, f"state: {current_state} throttle: {Throttle_pwm} ", (tag_center[0] + 120, tag_center[1] + 120),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+                    cv2.putText(frame, f"lateral: {Lateral_pwm} yaw: {Yaw_pwm} thrust: {thrust_pwm} ", (tag_center[0] + 120, tag_center[1] + 180),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
                     print("reached control logic here")
 
