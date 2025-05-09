@@ -125,6 +125,7 @@ def detect_tags(frame_queue, result_queue):
 
         for tag in tags:
             corners = np.array(tag.corners, dtype=np.float32)
+            # solvePnP(): computes the transformation from the tag's coordinate frame to the camera's coordinate frame
             success, rvec, tvec = cv2.solvePnP(OBJ_POINTS, corners, CAMERA_MATRIX, DIST_COEFFS)
             if success:
                 results.append((tag.tag_id, corners, rvec, tvec))
@@ -313,6 +314,9 @@ if __name__ == "__main__":
 
                     # get the pixel offset from the center of the frame to tag's center
                     px_distance = frame_center[0] - tag_center[0] # x-axis, negative when tag is to the right
+                    cv2.putText(frame, f"px_distance: {px_distance}", (tag_center[0] + 120, tag_center[1] + 90),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+                    
 
                     if px_distance is None:
                         print("px_distance is none!!!")
@@ -337,6 +341,11 @@ if __name__ == "__main__":
                     # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
                     axis_data = [x, z, y, pitch, px_distance]
                     latch_attempted, approach_timer = rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, latch_attempted)
+                    
+                    # show current state on the frame
+                    current_state =state_machine.get_state()
+                    cv2.putText(frame, f"state: {current_state}", (tag_center[0] + 120, tag_center[1] + 120),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
                     print("reached control logic here")
 
 
