@@ -18,7 +18,6 @@ class brain:
         self.surge_pid = PID_controller(-50, 0, 0, 200, 'thrust') #Forward and backward PID controller
         self.throttle_pid = PID_controller(50, 0, 0, 200, 'throttle') #Up and down PID controller
         self.yaw_pid = PID_controller(4, 0, 0, 50, 'yaw') #Yaw PID controller
-        self.tagdetected = False # Flag for tag detection
         self.sub = sub # curious if need to move any commands here out of the brain and into the main loop
         self.controllers = [self.lateral_pid, self.surge_pid, self.throttle_pid, self.yaw_pid]
 

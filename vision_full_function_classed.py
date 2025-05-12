@@ -364,4 +364,6 @@ if __name__ == "__main__":
         controller.close()
     frame_queue.put(None)
     detection_process.join()
+    for controller in state_machine.controllers:
+        controller.close()
     cv2.destroyAllWindows()
