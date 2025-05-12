@@ -8,6 +8,7 @@ import pickle
 import time
 from vehicle import Sub
 from Brain import brain
+import os
 
 
 gi.require_version('Gst', '1.0')
@@ -112,6 +113,8 @@ def detect_tags(frame_queue, result_queue):
         if frame is None:
             break  # stop process
 
+        # print(frame.shape)
+
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         tags = detector.detect(gray)
 
@@ -181,6 +184,7 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, attempting_latch
     # Keep in the function
 
     current_state = brain.get_state()
+    sub.clear_motion()
     if attempting_latch:
         brain.update_state(3)
     elif tagdetected and not latch_attempted:
@@ -202,11 +206,11 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, attempting_latch
         pwm = brain.get_pwm(axis_data, target_ranges) # x, z, y, pitch
         sub.ensure_armed()
         #if x and y axis is withiin 5 cm, and the tag is wihtin 200 pixels of the center of video, send surge
-        if 0.8 > np.abs(axis_data[2]) and 0.8 > np.abs(axis_data[0]) and 300 > np.abs(axis_data[4]):
-            sub.clear_motion()
-            sub.send_rc(forward = pwm[1], lateral = pwm[0], yaw = pwm[4])
-        else: # get the rov onto the approach track
-            sub.send_rc(throttle = pwm[2], lateral = pwm[0], yaw = pwm[4])
+        # if 0.8 > np.abs(axis_data[2]) and 0.8 > np.abs(axis_data[0]) and 300 > np.abs(axis_data[4]):
+        #     #sub.send_rc(forward = pwm[1], lateral = pwm[0], yaw = pwm[4])
+        #     print("")
+        #if: # get the rov onto the approach track
+        sub.send_rc(throttle = pwm[2], lateral = pwm[0], yaw = pwm[4])
     
     elif current_state == 3:
         print(attempting_latch)
@@ -239,6 +243,8 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, attempting_latch
 
 # main function
 if __name__ == "__main__":
+    os.makedirs("frame_pic", exist_ok=True)
+    frame_count = 0
     frame_queue = multiprocessing.Queue(maxsize=1)
     result_queue = multiprocessing.Queue()
 
@@ -265,6 +271,10 @@ if __name__ == "__main__":
         frame = video.frame()
 
         if frame is not None:
+
+            filename = f"frame_pic/frame_{frame_count:05d}.png"
+            cv2.imwrite(filename, frame)
+            frame_count += 1
             if not frame_queue.full():
                 frame_queue.put(frame)
             
@@ -338,7 +348,7 @@ if __name__ == "__main__":
                     x, z, y, pitch, px_distance = pick_tag_data
                     # print(px_distance)
                     # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
-                    axis_data = [x + 0.1, z, y, pitch, px_distance / 100]
+                    axis_data = [x, z, y, pitch, px_distance / 100]
                     attempting_latch, latch_attempted, approach_timer = rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, attempting_latch, latch_attempted)
                     
                     # show current state on the frame
