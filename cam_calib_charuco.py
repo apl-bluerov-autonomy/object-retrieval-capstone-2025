@@ -19,7 +19,7 @@ def get_calibration_parameters():
     detector = cv2.aruco.ArucoDetector(dictionary, params)
     print(f"Board size: {board.getChessboardSize()} | Square length: {board.getSquareLength()} | Marker length: {board.getMarkerLength()}")
 
-    image_files = glob.glob('/home/bella_99/opencv_projects/pic/*.png')
+    image_files = glob.glob('/home/bella_99/opencv_projects/mkv_pic/*.png')
     # if image_files:
     #     print("images found in the specified directory")
     #     return None
@@ -30,10 +30,12 @@ def get_calibration_parameters():
     # loop over images and extraction of corners
     for image_file in image_files:
         image = cv2.imread(image_file)
+        # print(f"Image shape: {image.shape}")
         # image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         if imgSize is None:
             imgSize = image.shape[:2][::-1] # (width, height)
-            # print(imgSize)
+            # print("image size: {imgSize}")
+            print(f"Image shape: {image.shape}")
         image_copy = image.copy()
         
         marker_corners, marker_ids, rejectedCandidates = detector.detectMarkers(image)
@@ -63,10 +65,11 @@ def get_calibration_parameters():
             #     all_charuco_corners.append(charucoCorners)
             #     all_charuco_ids.append(charucoIds)
 
-            if charucoIds is not None and charucoCorners is not None:
+            if ret and charucoIds is not None and charucoCorners is not None:
                 if len(charucoCorners) > 3:
-                    all_charuco_corners.append(charucoCorners)
-                    all_charuco_ids.append(charucoIds)
+                    if (len(charucoIds) == len(charucoCorners)):
+                        all_charuco_corners.append(charucoCorners)
+                        all_charuco_ids.append(charucoIds)
                 else:
                     print(f"skipped frame: {len(charucoCorners)} corners, {len(charucoIds)} ids")
 
@@ -83,7 +86,7 @@ print(mtx)
 
 
 # save the camera parameter
-with open('/home/bella_99/opencv_projects/ROVcamera_params_1st.pkl', 'wb') as f:
+with open('/home/bella_99/opencv_projects/ROVcamera_params_new.pkl', 'wb') as f:
     pickle.dump((mtx, dist), f)
 
 
@@ -107,7 +110,7 @@ with open('/home/bella_99/opencv_projects/ROVcamera_params_1st.pkl', 'wb') as f:
 #  [0.00000000e+00 1.59320490e+03 6.04904241e+02]
 #  [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
 
-# new k matrix
+# newly calibrated k matrix (from folder pic)
 # [[1.37288730e+03 0.00000000e+00 9.86457746e+02]
 #  [0.00000000e+00 1.41256258e+03 5.02148281e+02]
 #  [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
@@ -116,3 +119,9 @@ with open('/home/bella_99/opencv_projects/ROVcamera_params_1st.pkl', 'wb') as f:
 # [[1372.89     0     986.46] --> Cx, Cy almost half of the w and h
 #  [   0     1412.56  502.15]
 #  [   0        0       1  ]]
+
+
+# k matrix from the mvk --> frames (from folder p pics)
+# [[1.05497870e+03 0.00000000e+00 9.78581923e+02]
+#  [0.00000000e+00 1.06071597e+03 4.01090627e+02]
+#  [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
