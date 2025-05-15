@@ -1,56 +1,43 @@
-# flake8: noqa
 import matplotlib.pyplot as plt
 import pandas as pd
-import numpy as np
 import os
 import glob
-from matplotlib.gridspec import GridSpec
 import argparse
+# flake8: noqa
 
-# User configuration - Modify these parameters to customize your plots
-# Set to True for columns you want to plot, False for those you want to skip
+# Configuration for which columns to plot by default and their scaling
 PLOT_CONFIG = {
-    'Time': True,           # Always used as x-axis
-    'PWM': True,            # PWM output value (1100-1900)
-    'Error': True,          # Difference between target and measured value
-    'Integral': True,       # Accumulated error
-    'Derivative': True,     # Rate of change of error
-    'PWM_error': True,      # Proportional component of PWM
-    'PWM_integral': True,   # Integral component of PWM
-    'PWM_derivative': True, # Derivative component of PWM
-    'Measurement': True,    # Measured value
-    'Saturated': False,     # Boolean indicating if PWM is saturated
-    'Clamped': False,       # Boolean indicating if integral is clamped
-    'PWM_ideal': True,      # Ideal PWM before saturation
+    'PWM': True,
+    'Error': True,
+    'Integral': False, 
+    'Derivative': False,
+    'Saturated': False,
+    'Clamped': False,
+    'Measurement': False,
+    'PWM_ideal': False,
+    'PWM_error': False,
+    'PWM_derivative': False,
+    'PWM_integral': False
 }
 
-# Plotting style configuration
-STYLE_CONFIG = {
-    'figure_size': (12, 10),   # Size of the figure in inches (width, height)
-    'dpi': 100,                # DPI of the figure
-    'grid': True,              # Show grid lines
-    'line_width': 1.5,         # Line width for plots
-    'marker_size': 0,          # Marker size (0 for no markers)
-    'show_legend': True,       # Show legend
-    'legend_location': 'best', # Legend location ('best', 'upper right', etc.)
-    'time_format': 'seconds',  # 'seconds' or 'relative' (starting from 0)
-    'save_figures': False,      # Whether to save figures to disk
-    'output_format': 'png',    # Output format ('png', 'pdf', 'svg', etc.)
+# Default scaling factors for columns that often need scaling
+SCALE_CONFIG = {
+    'Error': 20.0,
+    'Derivative': 5.0,
+    'Integral': 0.5
 }
 
-# Color scheme for different plots
+# Colors for different data series
 COLORS = {
     'PWM': 'blue',
     'Error': 'red',
     'Integral': 'green',
     'Derivative': 'purple',
     'Measurement': 'orange',
-    'PWM_error': 'cyan',
-    'PWM_integral': 'magenta',
+    'PWM_ideal': 'cyan',
+    'PWM_error': 'magenta',
     'PWM_derivative': 'brown',
-    'PWM_ideal': 'olive',
-    'Saturated': 'gray',
-    'Clamped': 'black',
+    'PWM_integral': 'olive'
 }
 
 def find_pid_files():
@@ -61,98 +48,106 @@ def find_pid_files():
         print(f"Created directory {data_dir}, but no files found.")
         return []
     
-    # Look for files in the data directory
     return sorted(glob.glob(f"{data_dir}/PID_*.csv"))
 
 def load_pid_data(file_path):
     """Load PID data from CSV file."""
     try:
         df = pd.read_csv(file_path)
-        # Convert relative time if needed
-        if STYLE_CONFIG['time_format'] == 'relative':
-            df['Time'] = df['Time'] - df['Time'].iloc[0]
         return df
     except Exception as e:
         print(f"Error loading {file_path}: {e}")
         return None
 
-def plot_pid_data(df, file_path):
-    """Plot PID data based on user configuration."""
+def plot_pid_data(df, file_path, kp=None, columns=None, scale_factors=None):
+    """
+    Plot PID data on a single plot.
+    
+    Args:
+        df (DataFrame): DataFrame containing PID data
+        file_path (str): Path to the CSV file
+        kp (float): Proportional gain value to display in title
+        columns (list): List of columns to plot (None for default configuration)
+        scale_factors (dict): Dictionary of scaling factors for specific columns
+    """
     if df is None or df.empty:
         print(f"No data to plot from {file_path}")
-        return
+        return None
     
-    # Extract PID type from filename
-    pid_type = file_path.split('_')[1] if '_' in file_path else "Unknown"
+    # Extract controller type from filename
+    controller_type = os.path.basename(file_path).split('_')[1] if '_' in os.path.basename(file_path) else "Unknown"
     
-    # Determine which columns to plot
-    plot_columns = [col for col in df.columns if col in PLOT_CONFIG and PLOT_CONFIG[col] and col != 'Time']
+    # Determine which columns to plot based on configuration or user selection
+    if columns is None:
+        plot_columns = [col for col in df.columns if col in PLOT_CONFIG and PLOT_CONFIG[col]]
+    else:
+        plot_columns = columns
     
-    # Determine number of subplots needed
-    num_plots = len(plot_columns)
-    if num_plots == 0:
-        print("No columns selected for plotting.")
-        return
+    # Create figure and axis
+    fig, ax = plt.subplots(figsize=(12, 8))
     
-    # Create figure and subplots
-    fig = plt.figure(figsize=STYLE_CONFIG['figure_size'], dpi=STYLE_CONFIG['dpi'])
-    gs = GridSpec(num_plots, 1, figure=fig)
-    
-    # Plot each column in its own subplot
-    for i, column in enumerate(plot_columns):
-        ax = fig.add_subplot(gs[i, 0])
-        ax.plot(df['Time'], df[column], 
-                color=COLORS.get(column, 'blue'),
-                linewidth=STYLE_CONFIG['line_width'],
-                marker='o' if STYLE_CONFIG['marker_size'] > 0 else None,
-                markersize=STYLE_CONFIG['marker_size'],
-                label=column)
-        
-        ax.set_ylabel(column)
-        if i == num_plots - 1:  # Last subplot
-            ax.set_xlabel('Time (seconds)')
-        
-        if STYLE_CONFIG['grid']:
-            ax.grid(True, linestyle='--', alpha=0.6)
+    # Plot each data series
+    for column in plot_columns:
+        if column in df.columns and column != 'Time':
+            # Apply scaling if needed
+            scale = 1.0
+            if scale_factors and column in scale_factors:
+                scale = scale_factors[column]
+            elif column in SCALE_CONFIG:
+                scale = SCALE_CONFIG[column]
             
-        if STYLE_CONFIG['show_legend']:
-            ax.legend(loc=STYLE_CONFIG['legend_location'])
-        
-        # Add title to the first subplot
-        if i == 0:
-            ax.set_title(f"PID Controller Data - {pid_type}")
+            # Plot with appropriate scaling and label
+            if scale != 1.0:
+                ax.plot(df['Time'], df[column] * scale, 
+                        color=COLORS.get(column, 'blue'),
+                        linewidth=2, label=f"{column} (x{scale})")
+            else:
+                ax.plot(df['Time'], df[column], 
+                        color=COLORS.get(column, 'blue'),
+                        linewidth=2, label=column)
     
+    # Title includes controller type and Kp value if provided
+    title = f"PID Controller - {controller_type.upper()}"
+    if kp is not None:
+        title += f" (Kp = {kp})"
+    ax.set_title(title, fontsize=14)
+    
+    # Add grid and labels
+    ax.grid(True, linestyle='--', alpha=0.7)
+    ax.set_xlabel('Time (seconds)', fontsize=12)
+    ax.set_ylabel('Values', fontsize=12)
+    ax.legend(loc='best')
+    
+    # Adjust layout
     plt.tight_layout()
-    
-    # Save figure if configured
-    if STYLE_CONFIG['save_figures']:
-        output_file = f"{os.path.splitext(file_path)[0]}_plot.{STYLE_CONFIG['output_format']}"
-        plt.savefig(output_file, format=STYLE_CONFIG['output_format'], dpi=STYLE_CONFIG['dpi'])
-        print(f"Plot saved to {output_file}")
-    
     return fig
+
+def parse_scale_args(scale_args):
+    """Parse scale arguments of form 'column:factor'."""
+    scale_dict = {}
+    if scale_args:
+        for arg in scale_args:
+            if ':' in arg:
+                col, factor = arg.split(':', 1)
+                try:
+                    scale_dict[col] = float(factor)
+                except ValueError:
+                    print(f"Warning: Invalid scale factor for {col}: {factor}")
+    return scale_dict
 
 def main():
     """Main function to find and plot PID data."""
     parser = argparse.ArgumentParser(description='Plot PID controller data from CSV files.')
     parser.add_argument('--file', help='Specific PID CSV file to plot (if not specified, plots the most recent file)')
     parser.add_argument('--list', action='store_true', help='List available PID CSV files')
-    parser.add_argument('--all', action='store_true', help='Plot all PID CSV files')
-    parser.add_argument('--data-dir', default='pid_data', help='Directory where PID data CSV files are stored')
-    parser.add_argument('--plot-dir', default='pid_plots', help='Directory where plot images will be saved')
-    parser.add_argument('--no-save', action='store_true', help='Display plots without saving them')
+    parser.add_argument('--columns', nargs='+', help='Columns to plot (space-separated)')
+    parser.add_argument('--kp', type=float, help='Proportional gain value to display in title')
+    parser.add_argument('--scale', nargs='+', help='Scale factors in format "column:factor" (e.g., Error:10)')
+    parser.add_argument('--save', action='store_true', help='Save the plot to a file')
     
     args = parser.parse_args()
     
-    # Set directories from command line arguments
-    data_dir = args.data_dir
-    plots_dir = args.plot_dir
-    
-    # Update config based on command line arguments
-    if args.no_save:
-        STYLE_CONFIG['save_figures'] = False
-    
-    # Find all PID files
+    # Find PID files
     pid_files = find_pid_files()
     
     if not pid_files:
@@ -165,35 +160,42 @@ def main():
             print(f"{i+1}. {file}")
         return
     
+    # Parse scale factors
+    scale_factors = parse_scale_args(args.scale)
+    
+    # Determine which file to plot
     if args.file:
-        # Check if the file path is provided as-is or just the filename
         if os.path.exists(args.file):
             file_to_plot = args.file
         else:
-            # Check if file exists in the data directory
+            # Check if file exists in the pid_data directory
             data_dir_file = os.path.join("pid_data", args.file)
             if os.path.exists(data_dir_file):
                 file_to_plot = data_dir_file
             else:
-                print(f"File {args.file} not found in current directory or in pid_data directory.")
+                print(f"File not found: {args.file}")
                 return
-    elif args.all:
-        files_to_plot = pid_files
     else:
         # Default: plot the most recent file
         file_to_plot = pid_files[-1]
         print(f"Plotting most recent file: {file_to_plot}")
     
-    # Plot specified files
-    if args.all:
-        for file in files_to_plot:
-            df = load_pid_data(file)
-            plot_pid_data(df, file)
-    else:
-        df = load_pid_data(file_to_plot)
-        plot_pid_data(df, file_to_plot)
+    # Load and plot the data
+    df = load_pid_data(file_to_plot)
+    fig = plot_pid_data(df, file_to_plot, kp=args.kp, columns=args.columns, scale_factors=scale_factors)
     
-    plt.show()
+    if fig:
+        # Save figure if requested
+        if args.save:
+            output_dir = "pid_plots"
+            os.makedirs(output_dir, exist_ok=True)
+            base_name = os.path.splitext(os.path.basename(file_to_plot))[0]
+            output_file = f"{output_dir}/{base_name}_plot.png"
+            fig.savefig(output_file, format="png", dpi=150)
+            print(f"Plot saved to {output_file}")
+        
+        # Show the plot
+        plt.show()
 
 if __name__ == "__main__":
     main()
