@@ -130,7 +130,7 @@ class PID_controller:
         # Write to CSV
         self.writer.writerow({
             'Time': t,
-            'PWM': self.pwm,
+            'PWM': pwm_send,
             'Error': self.error,
             'Integral': self.integral,
             'Derivative': self.derivative,
