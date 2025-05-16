@@ -9,7 +9,7 @@ import time
 from vehicle import Sub
 from Brain import brain
 import os
-
+import csv
 
 gi.require_version('Gst', '1.0')
 from gi.repository import Gst
@@ -17,7 +17,7 @@ from gi.repository import Gst
 
 # load camera parameters
 # use ROVcamera_params_old for a more accurate camera matrix, the current one seems to have some issues. 
-with open('/home/engine/Documents/ROVVisionCode/ROVcamera_params_old.pkl', 'rb') as f:
+with open('/home/engine/Documents/ROVVisionCode/ROVcamera_params_2nd.pkl', 'rb') as f:
    CAMERA_MATRIX, DIST_COEFFS = pickle.load(f)
 print("camera parameters successfully loaded!.")
 
@@ -245,8 +245,13 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted,
 
 # main function
 if __name__ == "__main__":
-    os.makedirs("frame_pic", exist_ok=True)
-    frame_count = 0
+    # os.makedirs("frame_pic", exist_ok=True)
+    # frame_count = 0
+    file_path = "/home/engine/Documents/ROVVisionCode/vision_latency_data.csv"
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    csv_file = open(file_path, mode='w', newline='')
+    writer = csv.writer(csv_file)
+
     frame_queue = multiprocessing.Queue(maxsize=1)
     result_queue = multiprocessing.Queue()
 
@@ -270,12 +275,14 @@ if __name__ == "__main__":
 
 
     while True:
+        # starting capturing the video stream
+        stream_time = time.time()
         frame = video.frame()
 
         if frame is not None:
 
-            filename = f"frame_pic/frame_{frame_count:05d}.png"
-            cv2.imwrite(filename, frame)
+            # filename = f"frame_pic/frame_{frame_count:05d}.png"
+            # cv2.imwrite(filename, frame)
             frame_count += 1
             if not frame_queue.full():
                 frame_queue.put(frame)
@@ -284,6 +291,10 @@ if __name__ == "__main__":
 
             if not result_queue.empty():
                 detections, tagdetected = result_queue.get()
+                
+                processing_time = time.time()
+                # stream delay
+                stream_delay = processing_time - stream_time
 
                 # the control logic can go outside the below for loop to access the selected tag data
                 pick_tag_data = None
@@ -342,10 +353,8 @@ if __name__ == "__main__":
                         smallest_pitch = pitch_abs
                         # pick the tag with the smallest pitch
                         pick_tag_data = [x, z, y, pitch, px_distance]
+                        
                     
-                    # axis_data = [x, z, y, pitch]
-                    # latch_attempted, approach_timer = rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, latch_attempted)
-
                 if pick_tag_data is not None:
                     x, z, y, pitch, px_distance = pick_tag_data
                     # print(px_distance)
@@ -354,7 +363,6 @@ if __name__ == "__main__":
                     attempting_latch, latch_attempted, approach_timer, start_approach = rov_con(state_machine, sub, axis_data,
                                                                                                  tagdetected, approach_timer, 
                                                                                                  latch_attempted, start_approach)
-                    
                     # show current state on the frame
                     current_state =state_machine.get_state()
                     Throttle_pwm = round(state_machine.throttle_pid.pwm)
@@ -362,6 +370,15 @@ if __name__ == "__main__":
                     Lateral_pwm = round(state_machine.lateral_pid.pwm)
                     thrust_pwm = round(state_machine.surge_pid.pwm)
 
+                    # tag processing delay
+                    processing_delay = time.time() - processing_time
+                    writer.writerow(["FrameCount", "StreamDelay", "ProcessingDelay", "TotalDelay", 
+                                        "TagID", "x", "y", "z", "pitch", "state", 
+                                        "ThrottlePWM", "YawPWM", "LateralPWM", "thrustPMW"])
+                    writer.writerow([frame_count, stream_delay, processing_delay, stream_delay + processing_delay,
+                                         tag_id, x, y, z, pitch, current_state, 
+                                         Throttle_pwm, Yaw_pwm, Lateral_pwm, thrust_pwm])
+                    
                     cv2.putText(frame, f"state: {current_state} throttle: {Throttle_pwm} ", (tag_center[0], tag_center[1] + 120),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
                     cv2.putText(frame, f"lateral: {Lateral_pwm} yaw: {Yaw_pwm} thrust: {thrust_pwm} ", (tag_center[0], tag_center[1] + 150),
@@ -377,7 +394,6 @@ if __name__ == "__main__":
     for controller in state_machine.controllers:
         controller.close()
     frame_queue.put(None)
+    csv_file.close()
     detection_process.join()
-    for controller in state_machine.controllers:
-        controller.close()
     cv2.destroyAllWindows()
