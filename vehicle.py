@@ -78,12 +78,8 @@ class Sub:
         print("Disarmed!")
 
         #All mode allowed command for changing the ROV's current mode
-    def changemode(self, msg):
-
-        mode = mavutil.mode_string_v10(msg)
-        print('Current mode ', mode)
-        mode = msg
-
+        # mode must be a string
+    def changemode(self, mode):
         # Check if mode is available
         if mode not in self.the_connection.mode_mapping():
             print('Unknown mode : {}'.format(mode))

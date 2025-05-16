@@ -164,7 +164,7 @@ def draw_axis(frame, rvec, tvec):
         cv2.line(frame, tuple(img_points[0]), tuple(img_points[3]), (255, 0, 0), 3)  # Z-axis (blue)
 
 #Control system for operating the rov alongside april tag frame calculations
-def rov_con(brain, sub, axis_data, tagdetected, approach_timer, attempting_latch, latch_attempted):
+def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted, start_approach):
     # brain = brain(sub) must be called before this function
     # ADD IN CLEAR MOTION STATEMENTS FOR LACK OF TAG DETECTION
 
@@ -176,21 +176,26 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, attempting_latch
     # tag found target z is 1 meter
     # tag close target z is 0.5 meters
     # approachable target z is 0.5 meters and pitch is between -5 and 5 degrees
-    if (not attempting_latch):
+    if (not (latch_attempted or start_approach)):
         brain.check_timer(tagdetected) # assume there is a usable detection flag
     else: brain.check_timer(True)
-    z = axis_data[1]
 
     # Keep in the function
 
     current_state = brain.get_state()
     sub.clear_motion()
-    if attempting_latch:
-        brain.update_state(3)
+    if latch_attempted:
+        if (time.time() - approach_timer < 10):
+            brain.update_state(3)
+        else:
+            brain.update_state(0)
+
     elif tagdetected and not latch_attempted:
-        if (z <= 0.6 and 0.05 > np.abs(axis_data[2]) 
-              and .1 > np.abs(axis_data[0]) and 0.40 > np.abs(axis_data[4])): brain.update_state(3) # Approachable
-        elif z > 1.3: brain.update_state(1) # Tag found
+        if (0.1 >= np.abs(axis_data[1]) and 0.05 > np.abs(axis_data[2]) 
+              and .05 > np.abs(axis_data[0]) and 0.40 > np.abs(axis_data[4])): brain.update_state(3) # Approachable
+        elif z > 1.3: 
+            sub.depth_hold()
+            brain.update_state(1) # Tag found
         elif z <= 1.3: brain.update_state(2) # Tag close
 
     elif not tagdetected and not latch_attempted: 
@@ -206,39 +211,36 @@ def rov_con(brain, sub, axis_data, tagdetected, approach_timer, attempting_latch
         pwm = brain.get_pwm(axis_data, target_ranges) # x, z, y, pitch
         sub.ensure_armed()
         #if x and y axis is withiin 5 cm, and the tag is wihtin 200 pixels of the center of video, send surge
-        # if 0.8 > np.abs(axis_data[2]) and 0.8 > np.abs(axis_data[0]) and 300 > np.abs(axis_data[4]):
-        #     #sub.send_rc(forward = pwm[1], lateral = pwm[0], yaw = pwm[4])
-        #     print("")
-        #if: # get the rov onto the approach track
-        sub.send_rc(throttle = pwm[2], lateral = pwm[0], yaw = pwm[4])
+        if 0.05 > np.abs(axis_data[2]) and 0.05 > np.abs(axis_data[0]) and 0.4 > np.abs(axis_data[4]):
+             sub.send_rc(forward = pwm[1], lateral = pwm[0], yaw = pwm[4])
+        else:
+            sub.send_rc(throttle = pwm[2], lateral = pwm[0], yaw = pwm[4])
     
     elif current_state == 3:
-        print(attempting_latch)
         target_ranges = [0, 0, 0.08, 0, 0]
         # Get the PWM values for the vehicle based on the axis data
         sub.ensure_armed()
         pwm = brain.get_pwm(axis_data, target_ranges)
-        if tagdetected and 0.08 > axis_data[2]:
-            attempting_latch = True 
-            sub.send_rc(throttle = pwm[2])
+        if tagdetected and 0.05 > axis_data[2]:
+            sub.send_rc(throttle = pwm[2], lateral = pwm[0], yaw = pwm[4])
             approach_timer = time.time()
+            start_approach = True
 
+        # Start moving forward to the mount after 0.5 seconds
         elif time.time() - approach_timer > 0.5 and not latch_attempted:
             sub.send_rc(forward = 1600)
+            # After 0.5 seconds, stop moving forward
             if time.time() - approach_timer > 1:
                 latch_attempted = True
     
-        elif time.time() - approach_timer > 2 and latch_attempted:
+        # Give the user 2 more seconds to stop the latch release
+        elif time.time() - approach_timer > 3 and latch_attempted:
             #sub.open_gripper()
             print("latch deployed")
             brain.update_state(0)
             approach_timer = 0
-            attempting_latch = False
 
-        else:
-            sub.send_rc(lateral = pwm[0], yaw = pwm[4])
-
-    return attempting_latch, latch_attempted, approach_timer
+    return attempting_latch, latch_attempted, approach_timer, start_approach
 
 
 # main function
@@ -255,7 +257,7 @@ if __name__ == "__main__":
     state_machine = brain(sub)
     latch_attempted = False
     approach_timer = 0
-    attempting_latch = False
+    start_approach = False
 
     video = Video()
     video.run()
@@ -349,7 +351,9 @@ if __name__ == "__main__":
                     # print(px_distance)
                     # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
                     axis_data = [x, z, y, pitch, px_distance / 100]
-                    attempting_latch, latch_attempted, approach_timer = rov_con(state_machine, sub, axis_data, tagdetected, approach_timer, attempting_latch, latch_attempted)
+                    attempting_latch, latch_attempted, approach_timer, start_approach = rov_con(state_machine, sub, axis_data,
+                                                                                                 tagdetected, approach_timer, 
+                                                                                                 latch_attempted, start_approach)
                     
                     # show current state on the frame
                     current_state =state_machine.get_state()
