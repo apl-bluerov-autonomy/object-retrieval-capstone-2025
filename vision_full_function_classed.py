@@ -415,8 +415,6 @@ if __name__ == "__main__":
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break # exit loop
 
-    for controller in state_machine.controllers:
-        controller.close()
     frame_queue.put(None)
     csv_file.close()
     detection_process.join()
