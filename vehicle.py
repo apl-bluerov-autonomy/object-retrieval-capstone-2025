@@ -101,12 +101,6 @@ class Sub:
 
     #Will parse into specific modes in final version
     def depth_hold(self):
-        msg = self.the_connection.recv_match(type = 'HEARTBEAT', blocking = False)
-        if msg:
-            mode = mavutil.mode_string_v10(msg)
-            print('Current mode ', mode)
-
-        print('Mode options: ', list(self.the_connection.mode_mapping().keys()))
         mode = 'ALT_HOLD'
 
         # Check if mode is available
@@ -118,15 +112,10 @@ class Sub:
         # Get mode ID
         mode_id = self.the_connection.mode_mapping()[mode]
         # Set new mode
-        # self.the_connection.mav.command_long_send(
-        #    self.the_connection.target_system, self.the_connection.target_component,
-        #    mavutil.mavlink.MAV_CMD_DO_SET_MODE, 0,
-        #    0, mode_id, 0, 0, 0, 0, 0) or:
-        # self.the_connection.set_mode(mode_id) or:
-        self.the_connection.mav.set_mode_send(
-            self.the_connection.target_system,
-            mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED,
-            mode_id)
+        self.the_connection.mav.command_long_send(
+           self.the_connection.target_system, self.the_connection.target_component,
+           mavutil.mavlink.MAV_CMD_DO_SET_MODE, 0,
+           0, mode_id, 0, 0, 0, 0, 0)
     
     #@patrickelectric
     def set_servo_pwm(self, servo_n, microseconds):

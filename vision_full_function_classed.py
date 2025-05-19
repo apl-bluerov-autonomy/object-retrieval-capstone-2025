@@ -164,83 +164,107 @@ def draw_axis(frame, rvec, tvec):
         cv2.line(frame, tuple(img_points[0]), tuple(img_points[3]), (255, 0, 0), 3)  # Z-axis (blue)
 
 #Control system for operating the rov alongside april tag frame calculations
-def rov_con(brain, sub, axis_data, tagdetected, approach_timer, latch_attempted, start_approach):
+import time
+import numpy as np
+
+def rov_con(brain, sub, axis_data, tagdetected,
+            approach_timer, latch_attempted, start_approach):
     # brain = brain(sub) must be called before this function
-    # ADD IN CLEAR MOTION STATEMENTS FOR LACK OF TAG DETECTION
+    # axis_data = [x, z, y, pitch, pixel_dist]
+    # x:right+, y:down+, z:out-of-camera+
+    # --------------------------------------------------
 
-    # axis_data will nowe take a fifth value for the distance of the center of the camera to the center of the tag
-    # axis_data = [x, z, y, pitch] - x is left/right, z is forward/backward, y is up/down, pitch is laft/right tilt
-    # x: right - positive, y: downward - positive, z: positive facing outward out of the camera
-    # pitch: counterclockwise (right to the center) - positive  
-
-    # tag found target z is 1 meter
-    # tag close target z is 0.5 meters
-    # approachable target z is 0.5 meters and pitch is between -5 and 5 degrees
-    if (not (latch_attempted or start_approach)):
-        brain.check_timer(tagdetected) # assume there is a usable detection flag
-    else: brain.check_timer(True)
-
-    # Keep in the function
+    # update the brain’s internal timer
+    if not (latch_attempted or start_approach):
+        brain.check_timer(tagdetected)
+    else:
+        brain.check_timer(True)
 
     current_state = brain.get_state()
-    sub.clear_motion()
+    #sub.clear_motion()
+
+    # if we’ve already attempted latch, stay in S3 until 5 s elapse
     if latch_attempted:
-        if (time.time() - approach_timer < 10):
+        if time.time() - approach_timer < 5.0:
             brain.update_state(3)
         else:
             brain.update_state(0)
 
-    elif tagdetected and not latch_attempted:
-        if (0.1 >= np.abs(axis_data[1]) and 0.05 > np.abs(axis_data[2]) 
-              and .05 > np.abs(axis_data[0]) and 0.40 > np.abs(axis_data[4])): brain.update_state(3) # Approachable
-        elif z > 1.3: 
+    # normal detection → state transitions
+    elif tagdetected:
+        z = axis_data[1]
+        x = axis_data[0]
+        pixel = axis_data[4]
+        if (z < 0.75 and abs(x) < 0.10 and pixel < 0.10):
+            brain.update_state(3)   # Approachable
+        elif z > 1.3:
             sub.depth_hold()
-            brain.update_state(1) # Tag found
-        elif z <= 1.3: brain.update_state(2) # Tag close
+            brain.update_state(1)   # Tag found far
+        else:
+            brain.update_state(2)   # Tag close
+    else:
+        return latch_attempted, approach_timer, start_approach
 
-    elif not tagdetected and not latch_attempted: 
-        sub.clear_motion() # Clear motion if no tag is detected
-        return latch_attempted, approach_timer # Return the last data and flags
-    
     current_state = brain.get_state()
 
-    # If the tag is detected, move towards the tag and keepthe tag in the center of the field of view
-    if current_state == 1 or 2:
-        target_ranges = [0, 0, 0, 0, 0] #x, z, y, pitch, pixel_distance - only x and z are used for tag found
-        # Get the PWM values for the vehicle based on the axis data
-        pwm = brain.get_pwm(axis_data, target_ranges) # x, z, y, pitch
-        sub.ensure_armed()
-        #if x and y axis is withiin 5 cm, and the tag is wihtin 200 pixels of the center of video, send surge
-        if 0.05 > np.abs(axis_data[2]) and 0.05 > np.abs(axis_data[0]) and 0.4 > np.abs(axis_data[4]):
-             sub.send_rc(forward = pwm[1], lateral = pwm[0], yaw = pwm[4])
-        else:
-            sub.send_rc(throttle = pwm[2], lateral = pwm[0], yaw = pwm[4])
-    
-    elif current_state == 3:
-        target_ranges = [0, 0, 0.08, 0, 0]
-        # Get the PWM values for the vehicle based on the axis data
-        sub.ensure_armed()
+    # S1 or S2: centroid‐tracking PID
+    if current_state in (1, 2):
+        target_ranges = [0, 0, 0, 0, 0]
         pwm = brain.get_pwm(axis_data, target_ranges)
-        if tagdetected and 0.05 > axis_data[2]:
-            sub.send_rc(throttle = pwm[2], lateral = pwm[0], yaw = pwm[4])
-            approach_timer = time.time()
-            start_approach = True
+        sub.ensure_armed()
+        # if nicely centered, surge; else depth/lateral/yaw adjust
+        if abs(axis_data[2]) < 0.05 and abs(axis_data[0]) < 0.05 and abs(axis_data[4]) < 0.40:
+            sub.send_rc(forward=pwm[1], lateral=pwm[0], yaw=pwm[4])
+        else:
+            sub.send_rc(throttle=pwm[2], lateral=pwm[0], yaw=pwm[4])
 
-        # Start moving forward to the mount after 0.5 seconds
-        elif time.time() - approach_timer > 0.5 and not latch_attempted:
-            sub.send_rc(forward = 1600)
-            # After 0.5 seconds, stop moving forward
-            if time.time() - approach_timer > 1:
-                latch_attempted = True
-    
-        # Give the user 2 more seconds to stop the latch release
-        elif time.time() - approach_timer > 3 and latch_attempted:
-            #sub.open_gripper()
+    # === STATE 3: approach & latch sequence ===
+    elif current_state == 3:
+        # get vertical‐hold PWM just in case
+        target_ranges = [0, 0, 0.1, 0, 0]
+        pwm = brain.get_pwm(axis_data, target_ranges)
+        sub.ensure_armed()
+
+        # on *first* entry to S3, stamp timer
+        if not start_approach:
+            start_approach = True
+            approach_timer  = time.time()
+
+        elapsed = time.time() - approach_timer
+        lift_time = 0.5
+        lift_wait = lift_time + 1
+        surge_time = lift_wait + 0.5
+        final_wait = surge_time + 1
+
+
+        if target_ranges[2] > axis_data[2] and elapsed < lift_time:
+            # 1) ascend
+            sub.send_rc(throttle=pwm[2], lateral=pwm[0], yaw=pwm[4])
+
+        elif elapsed < lift_wait:
+            # 2) hold
+            sub.clear_motion()
+
+        elif elapsed < surge_time:
+            # 3) surge forward
+            sub.send_rc(forward=1600)
+
+        elif elapsed < final_wait:
+            # 4) stop moving after 1 second
+            sub.clear_motion()
+            latch_attempted = True
+
+        else:
+            # 5) done → back to state 0
             print("latch deployed")
             brain.update_state(0)
-            approach_timer = 0
+            # reset flags
+            start_approach  = False
+            latch_attempted = False
+            approach_timer  = 0.0
 
-    return attempting_latch, latch_attempted, approach_timer, start_approach
+    return latch_attempted, approach_timer, start_approach
+
 
 
 # main function
