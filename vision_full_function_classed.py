@@ -333,9 +333,7 @@ if __name__ == "__main__":
 
                     # draw detected ID
                     tag_center = tuple(np.mean(corners, axis=0).astype(int)) # tag center
-                    
-                    cv2.putText(frame, f"ID: {tag_id}", (tag_center[0] + 120, tag_center[1]), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
-
+                
 
                     # Draw 3D Axis
                     draw_axis(frame, rvec, tvec)
@@ -344,8 +342,7 @@ if __name__ == "__main__":
                     # get translation (position)
                     x, y, z = tvec.flatten()
 
-                    cv2.putText(frame, f"XYZ: {x:.2f}, {y:.2f}, {z:.2f}m", (tag_center[0] + 120, tag_center[1] + 30),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+    
 
 
                     # get rotation (roll, pitch, yaw)
@@ -354,14 +351,11 @@ if __name__ == "__main__":
                     pitch = np.arcsin(-rmat[2, 0]) * 180 / np.pi
                     roll = np.arctan2(rmat[2, 1], rmat[2, 2]) * 180 / np.pi
 
-                    cv2.putText(frame, f"RPY: {roll:.1f}, {pitch:.1f}, {yaw:.1f} deg", (tag_center[0] + 120, tag_center[1] + 60),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+            
 
 
                     # get the pixel offset from the center of the frame to tag's center
                     px_distance = frame_center[0] - tag_center[0] # x-axis, negative when tag is to the right
-                    cv2.putText(frame, f"px_distance: {px_distance}", (tag_center[0], tag_center[1] + 90),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
                     
 
                     # if px_distance is None:
@@ -372,15 +366,15 @@ if __name__ == "__main__":
                     # else:
                     #     print("px_distance:", px_distance)
 
+                    # multiple tags detected, pick the one with the smallest pitch
                     pitch_abs = np.abs(pitch)
                     if smallest_pitch is None or pitch_abs < smallest_pitch:
                         smallest_pitch = pitch_abs
                         # pick the tag with the smallest pitch
-                        pick_tag_data = [x, z, y, pitch, px_distance]
-                        
+                        pick_tag_data = [tag_id, x, z, y, pitch, px_distance, roll, yaw]
                     
                 if pick_tag_data is not None:
-                    x, z, y, pitch, px_distance = pick_tag_data
+                    tag_id, x, z, y, pitch, px_distance, roll, yaw = pick_tag_data
                     # print(px_distance)
                     # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
                     axis_data = [x, z, y, pitch, px_distance / 100]
@@ -402,6 +396,15 @@ if __name__ == "__main__":
                     writer.writerow([frame_count, stream_delay, processing_delay, stream_delay + processing_delay,
                                          tag_id, x, y, z, pitch, current_state, 
                                          Throttle_pwm, Yaw_pwm, Lateral_pwm, thrust_pwm])
+                    
+                    cv2.putText(frame, f"ID: {tag_id}", (tag_center[0] + 120, tag_center[1]), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+                    cv2.putText(frame, f"XYZ: {x:.2f}, {y:.2f}, {z:.2f}m", (tag_center[0] + 120, tag_center[1] + 30),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+                    cv2.putText(frame, f"RPY: {roll:.1f}, {pitch:.1f}, {yaw:.1f} deg", (tag_center[0] + 120, tag_center[1] + 60),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+                    cv2.putText(frame, f"px_distance: {px_distance}", (tag_center[0], tag_center[1] + 90),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+
                     
                     cv2.putText(frame, f"state: {current_state} throttle: {Throttle_pwm} ", (tag_center[0], tag_center[1] + 120),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
