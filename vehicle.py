@@ -21,7 +21,7 @@ class Sub:
     def __init__(self, client=True):
         #172.28.240.1:14550 for sim
         #udpin:192.168.2.1:14550 for physical testing
-        self.the_connection = mavutil.mavlink_connection('udpin:192.168.2.1:14550') 
+        self.the_connection = mavutil.mavlink_connection('127.0.0.1:14550') 
 
         if client:
             logging.debug('connecting to MAVLink client...')
@@ -165,7 +165,7 @@ class Sub:
         self.look_at(-90)
 
     def look_forward(self) -> None:
-        self.look_at(-20)
+        self.look_at(-15)
 
     def open_gripper(self) -> None:
         self.set_servo_pwm(1, 2500)
