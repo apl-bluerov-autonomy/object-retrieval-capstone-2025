@@ -270,12 +270,13 @@ def rov_con(brain, sub, axis_data, tagdetected,
 
 # main function
 if __name__ == "__main__":
+    # save latency stat to csv file
     # os.makedirs("frame_pic", exist_ok=True)
-    frame_count = 0
-    file_path = "/home/engine/Documents/ROVVisionCode/vision_latency_data.csv"
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-    csv_file = open(file_path, mode='w', newline='')
-    writer = csv.writer(csv_file)
+    # frame_count = 0
+    # file_path = "/home/engine/Documents/ROVVisionCode/vision_latency_data.csv"
+    # os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    # csv_file = open(file_path, mode='w', newline='')
+    # writer = csv.writer(csv_file)
 
     frame_queue = multiprocessing.Queue(maxsize=1)
     result_queue = multiprocessing.Queue()
@@ -305,10 +306,10 @@ if __name__ == "__main__":
         frame = video.frame()
 
         if frame is not None:
-
             # filename = f"frame_pic/frame_{frame_count:05d}.png"
             # cv2.imwrite(filename, frame)
-            frame_count += 1
+            # frame_count += 1
+            
             if not frame_queue.full():
                 frame_queue.put(frame)
             
@@ -317,11 +318,10 @@ if __name__ == "__main__":
             if not result_queue.empty():
                 detections, tagdetected = result_queue.get()
                 
-                processing_time = time.time()
+                # processing_time = time.time()
                 # stream delay
-                stream_delay = processing_time - stream_time
+                # stream_delay = processing_time - stream_time
 
-                # the control logic can go outside the below for loop to access the selected tag data
                 pick_tag_data = None
                 smallest_pitch = None
                 for tag_id, corners, rvec, tvec in detections:
@@ -337,17 +337,13 @@ if __name__ == "__main__":
                     
                     cv2.putText(frame, f"ID: {tag_id}", (tag_center[0] + 120, tag_center[1]), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
 
-
                     # Draw 3D Axis
                     draw_axis(frame, rvec, tvec)
 
-
                     # get translation (position)
                     x, y, z = tvec.flatten()
-
                     cv2.putText(frame, f"XYZ: {x:.2f}, {y:.2f}, {z:.2f}m", (tag_center[0] + 120, tag_center[1] + 30),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-
 
                     # get rotation (roll, pitch, yaw)
                     rmat, _ = cv2.Rodrigues(rvec)
@@ -364,7 +360,7 @@ if __name__ == "__main__":
                     cv2.putText(frame, f"px_distance: {px_distance}", (tag_center[0], tag_center[1] + 90),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
                     
-
+                    # get the relative angle based on the px_distance
                     # if px_distance is None:
                     #     print("px_distance is none!!!")
                     # # also get the relative angle
@@ -380,12 +376,9 @@ if __name__ == "__main__":
                         pick_tag_data = [x, z, y, pitch, px_distance/100]
                         
                 # x, z, y, pitch, px_distance = pick_tag_data
-                # print(px_distance)
-                # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
                 axis_data = [0,0,0,0,0]
                 if pick_tag_data is not None:
                     axis_data = pick_tag_data
-                # axis_data = [x, z, y, pitch, px_distance / 100]
                 latch_attempted, approach_timer, start_approach = rov_con(state_machine, sub, axis_data,
                                                                                                 tagdetected, approach_timer, 
                                                                                                 latch_attempted, start_approach)
@@ -396,23 +389,20 @@ if __name__ == "__main__":
                 Lateral_pwm = round(state_machine.lateral_pid.pwm)
                 thrust_pwm = round(state_machine.surge_pid.pwm)
 
+                # need to edit code to get xyz and rpy before uncomment this 
                 # tag processing delay
-                processing_delay = time.time() - processing_time
-                if pick_tag_data is not None:
-                    x, z, y, pitch, px_distance = pick_tag_data
-                    writer.writerow(["FrameCount", "StreamDelay", "ProcessingDelay", "TotalDelay", 
-                                        "TagID", "x", "y", "z", "pitch", "state", 
-                                        "ThrottlePWM", "YawPWM", "LateralPWM", "thrustPMW"])
-                    writer.writerow([frame_count, stream_delay, processing_delay, stream_delay + processing_delay,
-                                            tag_id, x, y, z, pitch, current_state, 
-                                            Throttle_pwm, Yaw_pwm, Lateral_pwm, thrust_pwm])
-                    
-                    cv2.putText(frame, f"state: {current_state} throttle: {Throttle_pwm} ", (tag_center[0], tag_center[1] + 120),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-                    cv2.putText(frame, f"lateral: {Lateral_pwm} yaw: {Yaw_pwm} thrust: {thrust_pwm} ", (tag_center[0], tag_center[1] + 150),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-                    # print("reached control logic here")
-
+                # processing_delay = time.time() - processing_time
+                # writer.writerow(["FrameCount", "StreamDelay", "ProcessingDelay", "TotalDelay", 
+                #                     "TagID", "x", "y", "z", "pitch", "state", 
+                #                     "ThrottlePWM", "YawPWM", "LateralPWM", "thrustPMW"])
+                # writer.writerow([frame_count, stream_delay, processing_delay, stream_delay + processing_delay,
+                #                         tag_id, x, y, z, pitch, current_state, 
+                #                         Throttle_pwm, Yaw_pwm, Lateral_pwm, thrust_pwm])
+                
+                cv2.putText(frame, f"state: {current_state} throttle: {Throttle_pwm} ", (tag_center[0], tag_center[1] + 120),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+                cv2.putText(frame, f"lateral: {Lateral_pwm} yaw: {Yaw_pwm} thrust: {thrust_pwm} ", (tag_center[0], tag_center[1] + 150),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
 
             cv2.imshow("ROV Stream Real Time AprilTag Detection", frame)
 
@@ -420,6 +410,6 @@ if __name__ == "__main__":
             break # exit loop
 
     frame_queue.put(None)
-    csv_file.close()
+    # csv_file.close()
     detection_process.join()
     cv2.destroyAllWindows()
