@@ -1,6 +1,5 @@
 from PID import PID_controller
 import time
-import numpy as np
 
 '''
 open video stream with the axis 
