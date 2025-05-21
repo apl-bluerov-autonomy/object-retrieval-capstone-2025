@@ -13,9 +13,9 @@ class brain:
     def __init__(self, sub):
 
         # Initialize pid controllers
-        self.lateral_pid = PID_controller(-500, 0, 0, 200, 'lateral') #Side to side PID controller
+        self.lateral_pid = PID_controller(-2500, 0, 0, 200, 'lateral') #Side to side PID controller
         self.surge_pid = PID_controller(50, 0, 0, 200, 'thrust') #Forward and backward PID controller
-        self.throttle_pid = PID_controller(500, 0, 0, 200, 'throttle') #Up and down PID controller
+        self.throttle_pid = PID_controller(250, 0, 0, 200, 'throttle') #Up and down PID controller
         self.yaw_pid = PID_controller(100, 0, 0, 125, 'yaw') #Yaw PID controller
         self.sub = sub # curious if need to move any commands here out of the brain and into the main loop
 
@@ -110,6 +110,6 @@ class brain:
         pwm[0] = self.lateral_pid.command(axis_data[0], target_ranges[0], time.time())
         pwm[1] = self.surge_pid.command(axis_data[1], target_ranges[1], time.time())
         pwm[2] = self.throttle_pid.command(axis_data[2], target_ranges[2], time.time())
-        pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
+        #pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
         pwm[4] = self.yaw_pid.command(axis_data[4], target_ranges[4], time.time())
         return pwm
