@@ -121,8 +121,8 @@ def detect_tags(frame_queue, result_queue):
         tagdetected = len(tags) > 0 # if any tags are detected, set flag to True
         if tagdetected:
             print(f"Number of tags detected: {len(tags)}")
-        else:
-            print("No tags detected!")
+        # else:
+        #     print("No tags detected!")
 
         results = []
 
@@ -175,7 +175,7 @@ def rov_con(brain, sub, axis_data, tagdetected,
     # --------------------------------------------------
 
     # update the brain’s internal timer
-    if not (latch_attempted or start_approach):
+    if not (start_approach):
         brain.check_timer(tagdetected)
     else:
         brain.check_timer(True)
@@ -184,21 +184,22 @@ def rov_con(brain, sub, axis_data, tagdetected,
     #sub.clear_motion()
 
     # if we’ve already attempted latch, stay in S3 until 5 s elapse
-    if latch_attempted:
-        if time.time() - approach_timer < 5.0:
-            brain.update_state(3)
-        else:
-            brain.update_state(0)
+    print(start_approach)
+    if start_approach:
+        brain.update_state(3)
+        print("keeping state 3!")
+    elif latch_attempted:
+        brain.update_state(0)
 
     # normal detection → state transitions
-    elif tagdetected:
+    elif tagdetected and not start_approach:
         z = axis_data[1]
         x = axis_data[0]
         pixel = axis_data[4]
         if (z < 0.75 and abs(x) < 0.10 and pixel < 0.10):
             brain.update_state(3)   # Approachable
         elif z > 1.3:
-            sub.depth_hold()
+            #sub.depth_hold()
             brain.update_state(1)   # Tag found far
         else:
             brain.update_state(2)   # Tag close
@@ -231,37 +232,37 @@ def rov_con(brain, sub, axis_data, tagdetected,
             approach_timer  = time.time()
 
         elapsed = time.time() - approach_timer
-        lift_time = 0.5
-        lift_wait = lift_time + 1
-        surge_time = lift_wait + 0.5
-        final_wait = surge_time + 1
+        scalar = 1
+        lift_wait = 1 * scalar
+        surge_time = (lift_wait + 0.5) * scalar
+        final_wait = (surge_time + 1) * scalar
 
 
-        if target_ranges[2] > axis_data[2] and elapsed < lift_time:
+        if target_ranges[2] > axis_data[2] and tagdetected:
             # 1) ascend
+            print('part 1')
             sub.send_rc(throttle=pwm[2], lateral=pwm[0], yaw=pwm[4])
+            approach_timer = time.time()
 
         elif elapsed < lift_wait:
             # 2) hold
+            print('part 2')
             sub.clear_motion()
 
         elif elapsed < surge_time:
             # 3) surge forward
+            print('part 3')
             sub.send_rc(forward=1600)
 
         elif elapsed < final_wait:
-            # 4) stop moving after 1 second
             sub.clear_motion()
-            latch_attempted = True
-
-        else:
-            # 5) done → back to state 0
+            # 4) done → back to state 0
             print("latch deployed")
             brain.update_state(0)
             # reset flags
             start_approach  = False
-            latch_attempted = False
             approach_timer  = 0.0
+            latch_attempted = True
 
     return latch_attempted, approach_timer, start_approach
 
@@ -269,12 +270,13 @@ def rov_con(brain, sub, axis_data, tagdetected,
 
 # main function
 if __name__ == "__main__":
+    # save latency stat to csv file
     # os.makedirs("frame_pic", exist_ok=True)
     # frame_count = 0
-    file_path = "/home/engine/Documents/ROVVisionCode/vision_latency_data.csv"
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-    csv_file = open(file_path, mode='w', newline='')
-    writer = csv.writer(csv_file)
+    # file_path = "/home/engine/Documents/ROVVisionCode/vision_latency_data.csv"
+    # os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    # csv_file = open(file_path, mode='w', newline='')
+    # writer = csv.writer(csv_file)
 
     frame_queue = multiprocessing.Queue(maxsize=1)
     result_queue = multiprocessing.Queue()
@@ -304,10 +306,10 @@ if __name__ == "__main__":
         frame = video.frame()
 
         if frame is not None:
-
             # filename = f"frame_pic/frame_{frame_count:05d}.png"
             # cv2.imwrite(filename, frame)
-            frame_count += 1
+            # frame_count += 1
+            
             if not frame_queue.full():
                 frame_queue.put(frame)
             
@@ -316,11 +318,10 @@ if __name__ == "__main__":
             if not result_queue.empty():
                 detections, tagdetected = result_queue.get()
                 
-                processing_time = time.time()
+                # processing_time = time.time()
                 # stream delay
-                stream_delay = processing_time - stream_time
+                # stream_delay = processing_time - stream_time
 
-                # the control logic can go outside the below for loop to access the selected tag data
                 pick_tag_data = None
                 smallest_pitch = None
                 for tag_id, corners, rvec, tvec in detections:
@@ -336,17 +337,13 @@ if __name__ == "__main__":
                     
                     cv2.putText(frame, f"ID: {tag_id}", (tag_center[0] + 120, tag_center[1]), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
 
-
                     # Draw 3D Axis
                     draw_axis(frame, rvec, tvec)
 
-
                     # get translation (position)
                     x, y, z = tvec.flatten()
-
                     cv2.putText(frame, f"XYZ: {x:.2f}, {y:.2f}, {z:.2f}m", (tag_center[0] + 120, tag_center[1] + 30),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-
 
                     # get rotation (roll, pitch, yaw)
                     rmat, _ = cv2.Rodrigues(rvec)
@@ -363,7 +360,7 @@ if __name__ == "__main__":
                     cv2.putText(frame, f"px_distance: {px_distance}", (tag_center[0], tag_center[1] + 90),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
                     
-
+                    # get the relative angle based on the px_distance
                     # if px_distance is None:
                     #     print("px_distance is none!!!")
                     # # also get the relative angle
@@ -376,39 +373,36 @@ if __name__ == "__main__":
                     if smallest_pitch is None or pitch_abs < smallest_pitch:
                         smallest_pitch = pitch_abs
                         # pick the tag with the smallest pitch
-                        pick_tag_data = [x, z, y, pitch, px_distance]
+                        pick_tag_data = [x, z, y, pitch, px_distance/100]
                         
-                    
+                # x, z, y, pitch, px_distance = pick_tag_data
+                axis_data = [0,0,0,0,0]
                 if pick_tag_data is not None:
-                    x, z, y, pitch, px_distance = pick_tag_data
-                    # print(px_distance)
-                    # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
-                    axis_data = [x, z, y, pitch, px_distance / 100]
-                    attempting_latch, latch_attempted, approach_timer, start_approach = rov_con(state_machine, sub, axis_data,
-                                                                                                 tagdetected, approach_timer, 
-                                                                                                 latch_attempted, start_approach)
-                    # show current state on the frame
-                    current_state =state_machine.get_state()
-                    Throttle_pwm = round(state_machine.throttle_pid.pwm)
-                    Yaw_pwm = round(state_machine.yaw_pid.pwm)
-                    Lateral_pwm = round(state_machine.lateral_pid.pwm)
-                    thrust_pwm = round(state_machine.surge_pid.pwm)
+                    axis_data = pick_tag_data
+                latch_attempted, approach_timer, start_approach = rov_con(state_machine, sub, axis_data,
+                                                                                                tagdetected, approach_timer, 
+                                                                                                latch_attempted, start_approach)
+                # show current state on the frame
+                current_state = state_machine.get_state()
+                Throttle_pwm = round(state_machine.throttle_pid.pwm)
+                Yaw_pwm = round(state_machine.yaw_pid.pwm)
+                Lateral_pwm = round(state_machine.lateral_pid.pwm)
+                thrust_pwm = round(state_machine.surge_pid.pwm)
 
-                    # tag processing delay
-                    processing_delay = time.time() - processing_time
-                    writer.writerow(["FrameCount", "StreamDelay", "ProcessingDelay", "TotalDelay", 
-                                        "TagID", "x", "y", "z", "pitch", "state", 
-                                        "ThrottlePWM", "YawPWM", "LateralPWM", "thrustPMW"])
-                    writer.writerow([frame_count, stream_delay, processing_delay, stream_delay + processing_delay,
-                                         tag_id, x, y, z, pitch, current_state, 
-                                         Throttle_pwm, Yaw_pwm, Lateral_pwm, thrust_pwm])
-                    
-                    cv2.putText(frame, f"state: {current_state} throttle: {Throttle_pwm} ", (tag_center[0], tag_center[1] + 120),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-                    cv2.putText(frame, f"lateral: {Lateral_pwm} yaw: {Yaw_pwm} thrust: {thrust_pwm} ", (tag_center[0], tag_center[1] + 150),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-                    # print("reached control logic here")
-
+                # need to edit code to get xyz and rpy before uncomment this 
+                # tag processing delay
+                # processing_delay = time.time() - processing_time
+                # writer.writerow(["FrameCount", "StreamDelay", "ProcessingDelay", "TotalDelay", 
+                #                     "TagID", "x", "y", "z", "pitch", "state", 
+                #                     "ThrottlePWM", "YawPWM", "LateralPWM", "thrustPMW"])
+                # writer.writerow([frame_count, stream_delay, processing_delay, stream_delay + processing_delay,
+                #                         tag_id, x, y, z, pitch, current_state, 
+                #                         Throttle_pwm, Yaw_pwm, Lateral_pwm, thrust_pwm])
+                
+                cv2.putText(frame, f"state: {current_state} throttle: {Throttle_pwm} ", (tag_center[0], tag_center[1] + 120),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+                cv2.putText(frame, f"lateral: {Lateral_pwm} yaw: {Yaw_pwm} thrust: {thrust_pwm} ", (tag_center[0], tag_center[1] + 150),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
 
             cv2.imshow("ROV Stream Real Time AprilTag Detection", frame)
 
@@ -416,6 +410,6 @@ if __name__ == "__main__":
             break # exit loop
 
     frame_queue.put(None)
-    csv_file.close()
+    # csv_file.close()
     detection_process.join()
     cv2.destroyAllWindows()

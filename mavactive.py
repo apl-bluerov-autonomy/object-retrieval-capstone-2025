@@ -73,7 +73,7 @@ class mavactive(object):
                 self.custom_mode,
                 self.mavlink_version
             )
-            print('heartbeat sent')
+            #print('heartbeat sent')
             sleep(self.heartbeat_period)
 
     def kill(self):

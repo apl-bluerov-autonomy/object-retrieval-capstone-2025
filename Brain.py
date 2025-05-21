@@ -1,6 +1,5 @@
 from PID import PID_controller
 import time
-import numpy as np
 
 '''
 open video stream with the axis 
@@ -14,10 +13,10 @@ class brain:
     def __init__(self, sub):
 
         # Initialize pid controllers
-        self.lateral_pid = PID_controller(-50, 0, 0, 200, 'lateral') #Side to side PID controller
-        self.surge_pid = PID_controller(-50, 0, 0, 200, 'thrust') #Forward and backward PID controller
-        self.throttle_pid = PID_controller(50, 0, 0, 200, 'throttle') #Up and down PID controller
-        self.yaw_pid = PID_controller(4, 0, 0, 50, 'yaw') #Yaw PID controller
+        self.lateral_pid = PID_controller(-500, 0, 0, 200, 'lateral') #Side to side PID controller
+        self.surge_pid = PID_controller(50, 0, 0, 200, 'thrust') #Forward and backward PID controller
+        self.throttle_pid = PID_controller(500, 0, 0, 200, 'throttle') #Up and down PID controller
+        self.yaw_pid = PID_controller(100, 0, 0, 125, 'yaw') #Yaw PID controller
         self.sub = sub # curious if need to move any commands here out of the brain and into the main loop
 
         # States for vehicle control
@@ -63,20 +62,21 @@ class brain:
         #self.sub.changemode('ALT_HOLD')
         self.sub.look_forward()
         self.sub.ensure_armed()
-        self.lateral_pid.range = 50
-        self.surge_pid.range = 50
-        self.throttle_pid.range = 125
-        self.yaw_pid.range = 30
+        self.lateral_pid.range = 200
+        self.surge_pid.range = 200
+        self.throttle_pid.range = 200
+        self.yaw_pid.range = 125
         print("vehicle in tag found state")
     
     # Tag is close to the vehicle and is in the field of view
     def tag_close(self):
         # Vehicle is in the tag close state, pilot can control the vehicle using the joystick and QGroundControl
         #self.sub.changemode('ALT_HOLD')
-        self.lateral_pid.range = 50
+        self.lateral_pid.range = 100
         self.surge_pid.range = 50
         self.throttle_pid.range = 125
-        self.yaw_pid.range = 15
+        self.yaw_pid.range = 75
+        self.yaw_pid.kp = 50
         print("vehicle in tag close state")
     
     # Tag is in the field of view and the vehicle is close to the tag
@@ -87,6 +87,7 @@ class brain:
         self.lateral_pid.range = 25
         self.surge_pid.range = 25
         self.throttle_pid.range = 125
+        self.throttle_pid.kp = 200
         self.yaw_pid.range = 10
 
     def check_timer(self, tag_detected):
