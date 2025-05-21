@@ -110,6 +110,7 @@ class brain:
         pwm[0] = self.lateral_pid.command(axis_data[0], target_ranges[0], time.time())
         pwm[1] = self.surge_pid.command(axis_data[1], target_ranges[1], time.time())
         pwm[2] = self.throttle_pid.command(axis_data[2], target_ranges[2], time.time())
-        pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
+        #pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
+        pwm[3] = 1500
         pwm[4] = self.yaw_pid.command(axis_data[4], target_ranges[4], time.time())
         return pwm
