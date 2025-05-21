@@ -359,15 +359,7 @@ if __name__ == "__main__":
                     px_distance = frame_center[0] - tag_center[0] # x-axis, negative when tag is to the right
                     cv2.putText(frame, f"px_distance: {px_distance}", (tag_center[0], tag_center[1] + 90),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-                    
-                    # get the relative angle based on the px_distance
-                    # if px_distance is None:
-                    #     print("px_distance is none!!!")
-                    # # also get the relative angle
-                    # # fx = CAMERA_MATRIX[0, 0] # x focal length 
-                    # # relative_angle = np.arctan(px_distance/fx) * 180 / np.pi
-                    # else:
-                    #     print("px_distance:", px_distance)
+                
 
                     pitch_abs = np.abs(pitch)
                     if smallest_pitch is None or pitch_abs < smallest_pitch:
@@ -379,7 +371,6 @@ if __name__ == "__main__":
                 axis_data = [0,0,0,0,0]
                 if pick_tag_data is not None:
                     axis_data = pick_tag_data
-                # axis_data = [x, z, y, pitch, px_distance / 100]
                 latch_attempted, approach_timer, start_approach = rov_con(state_machine, sub, axis_data,
                                                                                                 tagdetected, approach_timer, 
                                                                                                 latch_attempted, start_approach)
