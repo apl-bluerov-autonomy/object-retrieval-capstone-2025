@@ -51,9 +51,15 @@ def find_pid_files():
     return sorted(glob.glob(f"{data_dir}/PID_*.csv"))
 
 def load_pid_data(file_path):
-    """Load PID data from CSV file."""
+    """Load PID data from CSV file and normalize time to start from 0."""
     try:
         df = pd.read_csv(file_path)
+        
+        # Normalize time to start from 0
+        if 'Time' in df.columns and not df.empty:
+            start_time = df['Time'].iloc[0]
+            df['Time'] = df['Time'] - start_time
+            
         return df
     except Exception as e:
         print(f"Error loading {file_path}: {e}")
@@ -138,8 +144,8 @@ def parse_scale_args(scale_args):
 def main():
     """Main function to find and plot PID data."""
     parser = argparse.ArgumentParser(description='Plot PID controller data from CSV files.')
-    parser.add_argument('--file', help='Specific PID CSV file to plot (if not specified, plots the most recent file)')
-    parser.add_argument('--list', action='store_true', help='List available PID CSV files')
+    parser.add_argument('filename', help='Filename of the PID CSV file to plot (can be just the name if in pid_data directory)')
+    parser.add_argument('--list', action='store_true', help='List available PID CSV files instead of plotting')
     parser.add_argument('--columns', nargs='+', help='Columns to plot (space-separated)')
     parser.add_argument('--kp', type=float, help='Proportional gain value to display in title')
     parser.add_argument('--scale', nargs='+', help='Scale factors in format "column:factor" (e.g., Error:10)')
@@ -157,28 +163,35 @@ def main():
     if args.list:
         print("Available PID CSV files:")
         for i, file in enumerate(pid_files):
-            print(f"{i+1}. {file}")
+            print(f"{i+1}. {os.path.basename(file)}")
         return
     
     # Parse scale factors
     scale_factors = parse_scale_args(args.scale)
     
     # Determine which file to plot
-    if args.file:
-        if os.path.exists(args.file):
-            file_to_plot = args.file
-        else:
-            # Check if file exists in the pid_data directory
-            data_dir_file = os.path.join("pid_data", args.file)
-            if os.path.exists(data_dir_file):
-                file_to_plot = data_dir_file
-            else:
-                print(f"File not found: {args.file}")
-                return
+    file_to_plot = None
+    
+    # Check if full path exists
+    if os.path.exists(args.filename):
+        file_to_plot = args.filename
     else:
-        # Default: plot the most recent file
-        file_to_plot = pid_files[-1]
-        print(f"Plotting most recent file: {file_to_plot}")
+        # Check if file exists in the pid_data directory
+        data_dir_file = os.path.join("pid_data", args.filename)
+        if os.path.exists(data_dir_file):
+            file_to_plot = data_dir_file
+        else:
+            # Try to match partial filename from pid_data directory
+            matching_files = [f for f in pid_files if os.path.basename(f).startswith(args.filename)]
+            if matching_files:
+                file_to_plot = matching_files[0]
+                print(f"Found matching file: {file_to_plot}")
+            else:
+                print(f"File not found: {args.filename}")
+                print("Available files:")
+                for f in pid_files:
+                    print(f"  {os.path.basename(f)}")
+                return
     
     # Load and plot the data
     df = load_pid_data(file_to_plot)
