@@ -54,13 +54,22 @@ def load_pid_data(file_path):
     """Load PID data from CSV file and normalize time to start from 0."""
     try:
         df = pd.read_csv(file_path)
+<<<<<<< HEAD
         
         # Normalize time to start from 0
         if 'Time' in df.columns and not df.empty:
             start_time = df['Time'].iloc[0]
             df['Time'] = df['Time'] - start_time
             
+=======
+
+        if 'Time' in df.columns and not df.empty:
+            start_time = df['Time'].iloc[0]
+            df['Time'] = df['Time'] - start_time
+
+>>>>>>> 6c6b014 (Cleaned up code again and fixed some issues in the main function)
         return df
+    
     except Exception as e:
         print(f"Error loading {file_path}: {e}")
         return None
