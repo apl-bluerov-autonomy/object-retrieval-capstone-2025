@@ -80,8 +80,10 @@ def plot_pid_data(df, file_path, kp=None, columns=None, scale_factors=None):
         print(f"No data to plot from {file_path}")
         return None
     
-    # Extract controller type from filename
-    controller_type = os.path.basename(file_path).split('_')[1] if '_' in os.path.basename(file_path) else "Unknown"
+    # Extract controller type from filename and remove file extension
+    base_filename = os.path.basename(file_path)
+    controller_type = base_filename.split('_')[1] if '_' in base_filename else "Unknown"
+    controller_type = controller_type.replace('.csv', '')
     
     # Determine which columns to plot based on configuration or user selection
     if columns is None:
@@ -113,7 +115,7 @@ def plot_pid_data(df, file_path, kp=None, columns=None, scale_factors=None):
                         linewidth=2, label=column)
     
     # Title includes controller type and Kp value if provided
-    title = f"PID Controller - {controller_type.upper()}"
+    title = f"PID Controller - {controller_type}"
     if kp is not None:
         title += f" (Kp = {kp})"
     ax.set_title(title, fontsize=14)
