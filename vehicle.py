@@ -165,7 +165,7 @@ class Sub:
         self.look_at(-90)
 
     def look_forward(self) -> None:
-        self.look_at(-15)
+        self.look_at(-20)
 
     def open_gripper(self) -> None:
         self.set_servo_pwm(1, 2500)

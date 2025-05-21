@@ -54,7 +54,13 @@ def load_pid_data(file_path):
     """Load PID data from CSV file."""
     try:
         df = pd.read_csv(file_path)
+
+        if 'Time' in df.columns and not df.empty:
+            start_time = df['Time'].iloc[0]
+            df['Time'] = df['Time'] - start_time
+
         return df
+    
     except Exception as e:
         print(f"Error loading {file_path}: {e}")
         return None

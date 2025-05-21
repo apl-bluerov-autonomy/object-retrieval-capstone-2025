@@ -31,7 +31,7 @@ class PID_controller:
         self.pwm = 0
 
         self.type = type
-        current_time = datetime.datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
+        current_time = datetime.datetime.now().strftime("%Y-%m-%d_%H_%M_%S")
 
         # Prepare CSV file
         data_dir = "pid_data"
