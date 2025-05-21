@@ -13,7 +13,7 @@ class brain:
     def __init__(self, sub):
 
         # Initialize pid controllers
-        self.lateral_pid = PID_controller(-2500, 0, 0, 200, 'lateral') #Side to side PID controller
+        self.lateral_pid = PID_controller(-250, 0, 0, 200, 'lateral') #Side to side PID controller
         self.surge_pid = PID_controller(50, 0, 0, 200, 'thrust') #Forward and backward PID controller
         self.throttle_pid = PID_controller(250, 0, 0, 200, 'throttle') #Up and down PID controller
         self.yaw_pid = PID_controller(100, 0, 0, 125, 'yaw') #Yaw PID controller
