@@ -14,7 +14,7 @@ from gi.repository import Gst
 
 # load camera parameters
 # use ROVcamera_params_old for a more accurate camera matrix, the current one seems to have some issues. 
-with open('/home/engine/Documents/ROVVisionCode/ROVcamera_params_old.pkl', 'rb') as f:
+with open('/home/engine/Documents/ROVVisionCode/ROVcamera_params_2nd.pkl', 'rb') as f:
    CAMERA_MATRIX, DIST_COEFFS = pickle.load(f)
 # print("Loaded camera parameters.")
 
