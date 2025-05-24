@@ -17,7 +17,7 @@ from gi.repository import Gst
 
 # load camera parameters
 # use ROVcamera_params_old for a more accurate camera matrix, the current one seems to have some issues. 
-with open('/home/engine/Documents/ROVVisionCode/ROVcamera_params_5_22.pkl', 'rb') as f:
+with open('/home/engine/Documents/ROVVisionCode/ROVcamera_params_2nd.pkl', 'rb') as f:
    CAMERA_MATRIX, DIST_COEFFS = pickle.load(f)
 print("camera parameters successfully loaded!.")
 
@@ -160,7 +160,7 @@ def draw_axis(frame, rvec, tvec):
 
 
         cv2.line(frame, tuple(img_points[0]), tuple(img_points[1]), (0, 0, 255), 3)  # X-axis (red)
-        cv2.line(frame, tuple(img_points[0]), tuple(img_points[2]), (0, 255, 0), 3)  # Y-axis (green)
+        cv2.line(frame, tuple(img_points[0]), tuple(img_points[2]), (0, 255, 0), 3)  # Y-axis (    sub.arm()green)
         cv2.line(frame, tuple(img_points[0]), tuple(img_points[3]), (255, 0, 0), 3)  # Z-axis (blue)
 
 #Control system for operating the rov alongside april tag frame calculations
@@ -174,6 +174,7 @@ def rov_con(brain, sub, axis_data, tagdetected,
     # x:right+, y:down+, z:out-of-camera+
     # --------------------------------------------------
 
+    sub.ensure_armed()
     # update the brain’s internal timer
     if not (start_approach):
         brain.check_timer(tagdetected)
@@ -212,19 +213,19 @@ def rov_con(brain, sub, axis_data, tagdetected,
     if current_state in (1, 2):
         target_ranges = [0, 0, 0, 0, 0]
         pwm = brain.get_pwm(axis_data, target_ranges)
-        sub.ensure_armed()
         # if nicely centered, surge; else depth/lateral/yaw adjust
-        if abs(axis_data[2]) < 0.05 and abs(axis_data[0]) < 0.05 and abs(axis_data[4]) < 0.40:
-            sub.send_rc(forward=pwm[1], lateral=pwm[0], yaw=pwm[4])
-        else:
-            sub.send_rc(throttle=pwm[2], lateral=pwm[0], yaw=pwm[4])
+        # if abs(axis_data[2]) < 0.15 and abs(axis_data[0]) < 0.15 and abs(axis_data[4]) < 0.80:
+        #     sub.send_rc(forward=pwm[1], lateral=pwm[0], yaw=pwm[4])
+        # else:
+        #     sub.send_rc(throttle=pwm[2], lateral=pwm[0], yaw=pwm[4])
+        #     print("rc targeting sent")
+        sub.send_rc(forward = pwm[1], throttle=pwm[2], lateral=pwm[0], yaw=pwm[4])
 
     # === STATE 3: approach & latch sequence ===
     elif current_state == 3:
         # get vertical‐hold PWM just in case
-        target_ranges = [0, 0, 0.1, 0, 0]
+        target_ranges = [0, 0, 0, 0, 0]
         pwm = brain.get_pwm(axis_data, target_ranges)
-        sub.ensure_armed()
 
         # on *first* entry to S3, stamp timer
         if not start_approach:
@@ -233,26 +234,28 @@ def rov_con(brain, sub, axis_data, tagdetected,
 
         elapsed = time.time() - approach_timer
         scalar = 10
-        lift_wait = 1 * scalar
-        surge_time = (lift_wait + 0.5) * scalar
+        lift_wait = 1
+        surge_time = (lift_wait - 0.5) * scalar
         final_wait = (surge_time + 1) * scalar
 
 
-        if target_ranges[2] > axis_data[2] and tagdetected:
+        if 0.2 > axis_data[2] and tagdetected:
             # 1) ascend
             print('part 1')
-            sub.send_rc(throttle=pwm[2], lateral=pwm[0], yaw=pwm[4])
+            up = 1500
+            if abs(axis_data[0]) < 0.1 and abs(axis_data[4] < 0.80): up = 1700
+            sub.send_rc(throttle = up, lateral=pwm[0], yaw=pwm[4])
             approach_timer = time.time()
 
-        elif elapsed < lift_wait:
-            # 2) hold
-            print('part 2')
-            sub.clear_motion()
+        # elif elapsed < lift_wait:
+        #     # 2) hold
+        #     print('part 2')
+        #     sub.clear_motion()
 
         elif elapsed < surge_time:
             # 3) surge forward
             print('part 3')
-            sub.send_rc(forward=1600)
+            sub.send_rc(forward=1700)
 
         elif elapsed < final_wait:
             sub.clear_motion()
@@ -271,12 +274,12 @@ def rov_con(brain, sub, axis_data, tagdetected,
 # main function
 if __name__ == "__main__":
     # save latency stat to csv file
-    # os.makedirs("frame_pic", exist_ok=True)
-    # frame_count = 0
-    # file_path = "/home/engine/Documents/ROVVisionCode/vision_latency_data.csv"
-    # os.makedirs(os.path.dirname(file_path), exist_ok=True)
-    # csv_file = open(file_path, mode='w', newline='')
-    # writer = csv.writer(csv_file)
+    os.makedirs("frame_pic", exist_ok=True)
+    frame_count = 0
+    file_path = "/home/engine/Documents/ROVVisionCode/vision_latency_data.csv"
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    csv_file = open(file_path, mode='w', newline='')
+    writer = csv.writer(csv_file)
 
     frame_queue = multiprocessing.Queue(maxsize=1)
     result_queue = multiprocessing.Queue()
@@ -318,9 +321,9 @@ if __name__ == "__main__":
             if not result_queue.empty():
                 detections, tagdetected = result_queue.get()
                 
-                # processing_time = time.time()
+                processing_time = time.time()
                 # stream delay
-                # stream_delay = processing_time - stream_time
+                stream_delay = processing_time - stream_time
 
                 pick_tag_data = None
                 smallest_pitch = None
@@ -370,42 +373,47 @@ if __name__ == "__main__":
                     #     print("px_distance:", px_distance)
 
                     pitch_abs = np.abs(pitch)
-                    if smallest_pitch is None or pitch_abs < smallest_pitch:
+                    if smallest_pitch is None or pitch_abs < smallest_pitch and tag_id == 50:
                         smallest_pitch = pitch_abs
                         # pick the tag with the smallest pitch
                         pick_tag_data = [x, z, y, pitch, px_distance/100]
+                    
                         
                 # x, z, y, pitch, px_distance = pick_tag_data
-                axis_data = [0,0,0,0,0]
-                if pick_tag_data is not None:
-                    axis_data = pick_tag_data
-                # axis_data = [x, z, y, pitch, px_distance / 100]
-                latch_attempted, approach_timer, start_approach = rov_con(state_machine, sub, axis_data,
-                                                                                                tagdetected, approach_timer, 
-                                                                                                latch_attempted, start_approach)
-                # show current state on the frame
-                current_state = state_machine.get_state()
-                Throttle_pwm = round(state_machine.throttle_pid.pwm)
-                Yaw_pwm = round(state_machine.yaw_pid.pwm)
-                Lateral_pwm = round(state_machine.lateral_pid.pwm)
-                thrust_pwm = round(state_machine.surge_pid.pwm)
 
-                # tag processing delay
-                # processing_delay = time.time() - processing_time
-                # if pick_tag_data is not None:
-                #     x, z, y, pitch, px_distance = pick_tag_data
-                    # writer.writerow(["FrameCount", "StreamDelay", "ProcessingDelay", "TotalDelay", 
-                    #                     "TagID", "x", "y", "z", "pitch", "state", 
-                    #                     "ThrottlePWM", "YawPWM", "LateralPWM", "thrustPMW"])
-                    # writer.writerow([frame_count, stream_delay, processing_delay, stream_delay + processing_delay,
-                    #                         tag_id, x, y, z, pitch, current_state, 
-                    #                         Throttle_pwm, Yaw_pwm, Lateral_pwm, thrust_pwm])
-                
-                tag_center = (frame_center[0] + frame.shape[1]//4, frame_center[1] + frame.shape[0]//4)
-                cv2.putText(frame, f"state: {current_state} throttle: {Throttle_pwm} ", (tag_center[0], tag_center[1] + 120),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-                cv2.putText(frame, f"lateral: {Lateral_pwm} yaw: {Yaw_pwm} thrust: {thrust_pwm} ", (tag_center[0], tag_center[1] + 150),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+                if pick_tag_data is not None:
+                    x, z, y, pitch, px_distance = pick_tag_data
+                    # print(px_distance)
+                    # x is left/right, z is forward/backward, y is up/down, pitch is left/right tilt
+                    axis_data = [x, z, y, pitch, px_distance]
+                    atch_attempted, approach_timer, start_approach = rov_con(state_machine, sub, axis_data,
+                                                                                                 tagdetected, approach_timer, 
+                                                                                                 latch_attempted, start_approach)
+                    # show current state on the frame
+                    current_state =state_machine.get_state()
+                    Throttle_pwm = round(state_machine.throttle_pid.pwm)
+                    Yaw_pwm = round(state_machine.yaw_pid.pwm)
+                    Lateral_pwm = round(state_machine.lateral_pid.pwm)
+                    thrust_pwm = round(state_machine.surge_pid.pwm)
+
+                    # tag processing delay
+                    processing_delay = time.time() - processing_time
+                    writer.writerow(["FrameCount", "StreamDelay", "ProcessingDelay", "TotalDelay", 
+                                        "TagID", "x", "y", "z", "pitch", "state", 
+                                        "ThrottlePWM", "YawPWM", "LateralPWM", "thrustPMW"])
+                    writer.writerow([frame_count, stream_delay, processing_delay, stream_delay + processing_delay,
+                                         tag_id, x, y, z, pitch, current_state, 
+                                         Throttle_pwm, Yaw_pwm, Lateral_pwm, thrust_pwm])
+                    
+                    cv2.putText(frame, f"state: {current_state} throttle: {Throttle_pwm} ", (tag_center[0], tag_center[1] + 120),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+                    cv2.putText(frame, f"lateral: {Lateral_pwm} yaw: {Yaw_pwm} thrust: {thrust_pwm} ", (tag_center[0], tag_center[1] + 150),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+                    # print("reached control logic here")
+
+                elif state_machine.current_state == 3: latch_attempted, approach_timer, start_approach = rov_con(state_machine, sub, [0,0,0,0,0],
+                                                                                                 tagdetected, approach_timer, 
+                                                                                                 latch_attempted, start_approach)
 
             cv2.imshow("ROV Stream Real Time AprilTag Detection", frame)
 

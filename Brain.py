@@ -14,9 +14,9 @@ class brain:
 
         # Initialize pid controllers
         self.lateral_pid = PID_controller(-250, 0, 0, 200, 'lateral') #Side to side PID controller
-        self.surge_pid = PID_controller(50, 0, 0, 200, 'thrust') #Forward and backward PID controller
-        self.throttle_pid = PID_controller(250, 0, 0, 200, 'throttle') #Up and down PID controller
-        self.yaw_pid = PID_controller(100, 0, 0, 125, 'yaw') #Yaw PID controller
+        self.surge_pid = PID_controller(-300, 0, 0, 300, 'thrust') #Forward and backward PID controller
+        self.throttle_pid = PID_controller(400, 0, 0, 300, 'throttle') #Up and down PID controller
+        self.yaw_pid = PID_controller(100, 0, 0, 200, 'yaw') #Yaw PID controller
         self.sub = sub # curious if need to move any commands here out of the brain and into the main loop
 
         # States for vehicle control
@@ -53,7 +53,7 @@ class brain:
     # No tag has been detected for a while
     def idle(self):
         # Allow the pilot to control the vehicle using the joystick and QGroundControl
-        self.sub.changemode('MANUAL')
+        #self.sub.changemode('MANUAL')
         print("vehicle in idle state")
     
     # Tag has been detected and is in the field of view
@@ -72,11 +72,11 @@ class brain:
     def tag_close(self):
         # Vehicle is in the tag close state, pilot can control the vehicle using the joystick and QGroundControl
         #self.sub.changemode('ALT_HOLD')
-        self.lateral_pid.range = 100
-        self.surge_pid.range = 50
-        self.throttle_pid.range = 125
-        self.yaw_pid.range = 75
-        self.yaw_pid.kp = 50
+        self.lateral_pid.range = 200
+        self.surge_pid.range = 200
+        self.throttle_pid.range = 200
+        self.yaw_pid.range = 100
+        #self.yaw_pid.kp = 100
         print("vehicle in tag close state")
     
     # Tag is in the field of view and the vehicle is close to the tag
@@ -84,11 +84,12 @@ class brain:
     def approachable(self):
         # Vehicle is in the approachable state, pilot can control the vehicle using the joystick and QGroundControl
         #self.sub.changemode('ALT_HOLD')
-        self.lateral_pid.range = 25
-        self.surge_pid.range = 25
+        self.lateral_pid.range = 200
+        self.lateral_pid.kp = -500
+        self.surge_pid.range = 200
         self.throttle_pid.range = 125
         self.throttle_pid.kp = 200
-        self.yaw_pid.range = 10
+        self.yaw_pid.range = 100
 
     def check_timer(self, tag_detected):
         # Check if the tag has been detected for a while
@@ -107,9 +108,10 @@ class brain:
         # Get the PWM values for the vehicle based on the axis data
         # lateral, surge, throttle, yaw
         pwm = [1500, 1500, 1500, 1500, 1500]  # Initialize PWM values for each axis
-        pwm[0] = self.lateral_pid.command(axis_data[0], target_ranges[0], time.time())
-        pwm[1] = self.surge_pid.command(axis_data[1], target_ranges[1], time.time())
-        pwm[2] = self.throttle_pid.command(axis_data[2], target_ranges[2], time.time())
+        pwm[0] = round(self.lateral_pid.command(axis_data[0], target_ranges[0], time.time()))
+        pwm[1] = round(self.surge_pid.command(axis_data[1], target_ranges[1], time.time()))
+        pwm[2] = round(self.throttle_pid.command(axis_data[2], target_ranges[2], time.time()))
         #pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
-        pwm[4] = self.yaw_pid.command(axis_data[4], target_ranges[4], time.time())
+        pwm[3] = 1500
+        pwm[4] = round(self.yaw_pid.command(axis_data[4], target_ranges[4], time.time()))
         return pwm

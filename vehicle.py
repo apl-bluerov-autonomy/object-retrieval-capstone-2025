@@ -21,7 +21,7 @@ class Sub:
     def __init__(self, client=True):
         #172.28.240.1:14550 for sim
         #udpin:192.168.2.1:14550 for physical testing
-        self.the_connection = mavutil.mavlink_connection('127.0.0.1:14550') 
+        self.the_connection = mavutil.mavlink_connection('udpin:192.168.2.1:14550') 
 
         if client:
             logging.debug('connecting to MAVLink client...')
@@ -89,15 +89,15 @@ class Sub:
         # Get mode ID
         mode_id = self.the_connection.mode_mapping()[mode]
         # Set new mode
-        # self.the_connection.mav.command_long_send(
-        #    self.the_connection.target_system, self.the_connection.target_component,
-        #    mavutil.mavlink.MAV_CMD_DO_SET_MODE, 0,
-        #    0, mode_id, 0, 0, 0, 0, 0) or:
-        # self.the_connection.set_mode(mode_id) or:
-        self.the_connection.mav.set_mode_send(
-            self.the_connection.target_system,
-            mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED,
-            mode_id)
+        self.the_connection.mav.command_long_send(
+           self.the_connection.target_system, self.the_connection.target_component,
+           mavutil.mavlink.MAV_CMD_DO_SET_MODE, 0,
+           0, mode_id, 0, 0, 0, 0, 0)
+        #self.the_connection.set_mode(mode_id)
+        # self.the_connection.mav.set_mode_send(
+        #     self.the_connection.target_system,
+        #     mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED,
+        #     mode_id)
 
     #Will parse into specific modes in final version
     def depth_hold(self):
@@ -216,12 +216,14 @@ class Sub:
             video_switch or rcin11,
             rcin12, rcin13, rcin14, rcin15, rcin16, rcin17, rcin18
         )
-        logging.info(f'send_rc')
+        logging.info(rc_channel_values[4])
         logging.debug(rc_channel_values)
-        """ self.the_connection.mav.rc_channels_override_send(
+        print(rc_channel_values[4])
+        self.the_connection.mav.rc_channels_override_send(
             *self.target,
             *rc_channel_values
-        ) """
+        )
+        
 
     def clear_motion(self, stopped_pwm=1500):
         ''' Sets all 6 motion direction RC inputs to 'stopped_pwm'. '''

@@ -18,6 +18,7 @@ class PID_controller:
         self.kp = kp
         self.ki = ki
         self.kd = kd
+        self.range = range
         self.prev_error = 0.0
         self.prev_pwm = 0.0
         self.integral = 0.0
