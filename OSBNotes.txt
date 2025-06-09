@@ -1,7 +1,0 @@
-For the controls, one controller should run for every state to maintain the rov's position relative to the tag before operating any
-surge commands. The controls will work by yawing the vehicle to keep the center of the tag in the center of the camera's frame
-while the rov moves laterally to push the x value to zero. Additionally, the controller will send throttle values 
-to keep the y value towards zero. 
-
-The orientation of each april tag on the mount matters! Each tag should be consistent in it's orientation, preferably
-with the text of the tag at the bottom per use.

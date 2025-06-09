@@ -17,9 +17,15 @@ class NoteLogger(logging.getLoggerClass()):
 logging.setLoggerClass(NoteLogger)
 logging.note = partial(NoteLogger.note, logging.getLogger())
 
+# This class is used to connect to the vehicle and send commands
+# It uses the pymavlink library to communicate with the vehicle
+# The connection can be made to a MAVLink client or server
+# The class provides methods to arm, disarm, change mode, set servo PWM,
+# look at a specific angle, open/close gripper, send RC commands,
+# and clear motion commands.
 class Sub:
     def __init__(self, client=True):
-        #172.28.240.1:14550 for sim
+        #localhost:14550 for sitl testing
         #udpin:192.168.2.1:14550 for physical testing
         self.the_connection = mavutil.mavlink_connection('udpin:192.168.2.1:14550') 
 
@@ -38,6 +44,8 @@ class Sub:
 
         self.target = (self.the_connection.target_system, self.the_connection.target_component)
 
+    # Wait for the server to respond to the ping command
+    # This is used when connecting to a MAVLink server
     def _server_wait_conn(self):
         while 'waiting for server to respond':
             self.the_connection.mav.ping_send(int(time.time() * 1e6), 0, 0, 0)
@@ -45,15 +53,17 @@ class Sub:
                 break
             time.sleep(0.5)
 
+    # Messaging the vehicle to arm it
     def arm(self):
-        #self.the_connection.mav.command_long_send(self.the_connection.target_system, self.the_connection.target_component, 
-        #                                    mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0, 1, 0, 0, 0, 0, 0, 0)
+        self.the_connection.mav.command_long_send(self.the_connection.target_system, self.the_connection.target_component, 
+                                           mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0, 1, 0, 0, 0, 0, 0, 0)
 
         print("Waiting for the vehicle to arm")
-        #self.the_connection.motors_armed_wait()
+        self.the_connection.motors_armed_wait()
         print('Armed!')
 
     #From @patrickelectric
+    # Decorator to ensure the vehicle is armed before executing a function
     def ensure_armed(func):
         @wraps(func)
         def wrapper(self, *args, **kwargs):
@@ -62,10 +72,8 @@ class Sub:
             return func(self, *args, **kwargs)
         return wrapper
 
+    # Messaging the vehicle to disarm it
     def disarm(self):
-
-        # Disarm
-        # self.the_connection.arducopter_disarm() or:
         self.the_connection.mav.command_long_send(
             self.the_connection.target_system,
             self.the_connection.target_component,
@@ -77,8 +85,8 @@ class Sub:
         self.the_connection.motors_disarmed_wait()
         print("Disarmed!")
 
-        #All mode allowed command for changing the ROV's current mode
-        # mode must be a string
+    #All mode allowed command for changing the ROV's current mode
+    # mode must be a string
     def changemode(self, mode):
         # Check if mode is available
         if mode not in self.the_connection.mode_mapping():
@@ -93,13 +101,9 @@ class Sub:
            self.the_connection.target_system, self.the_connection.target_component,
            mavutil.mavlink.MAV_CMD_DO_SET_MODE, 0,
            0, mode_id, 0, 0, 0, 0, 0)
-        #self.the_connection.set_mode(mode_id)
-        # self.the_connection.mav.set_mode_send(
-        #     self.the_connection.target_system,
-        #     mavutil.mavlink.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED,
-        #     mode_id)
 
-    #Will parse into specific modes in final version
+    # Command for setting the ROV to depth_hold mode
+    # Currently not functioning properly
     def depth_hold(self):
         mode = 'ALT_HOLD'
 
@@ -118,6 +122,8 @@ class Sub:
            0, mode_id, 0, 0, 0, 0, 0)
     
     #@patrickelectric
+    # Command for operating the servo outputs on the ROV
+    # Generally used for controlling ROV lights and gripper
     def set_servo_pwm(self, servo_n, microseconds):
         """ Sets AUX 'servo_n' output PWM pulse-width.
 
@@ -140,6 +146,7 @@ class Sub:
             0,0,0,0,0     # unused parameters
         )
     
+    # Command for moving the gimbal to a specific position
     def look_at(self, tilt, roll=0, pan=0):
         """
         Moves gimbal to given position
@@ -149,18 +156,18 @@ class Sub:
             pan  (float, optional): pan angle in centidegrees (0 is forward)
         """
         self.the_connection.mav.command_long_send(
-        self.the_connection.target_system,
-        self.the_connection.target_component,
-        mavutil.mavlink.MAV_CMD_DO_MOUNT_CONTROL,
-        1,
-        tilt,
-        roll,
-        pan,
-        0, 0, 0,
-        mavutil.mavlink.MAV_MOUNT_MODE_MAVLINK_TARGETING)
+            self.the_connection.target_system,
+            self.the_connection.target_component,
+            mavutil.mavlink.MAV_CMD_DO_MOUNT_CONTROL,
+            1,
+            tilt,
+            roll,
+            pan,
+            0, 0, 0,
+            mavutil.mavlink.MAV_MOUNT_MODE_MAVLINK_TARGETING)
     
 
-    # Next 4 commands are pulled from @patrickelectric
+    # Commands for looking at specific angles and operating the gripper
     def look_down(self) -> None:
         self.look_at(-90)
 
@@ -182,6 +189,7 @@ class Sub:
 
     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     """
+    # Sends RC channel overrides to the vehicle.
     def send_rc(self, rcin1=65535, rcin2=65535, rcin3=65535, rcin4=65535,
                 rcin5=65535, rcin6=65535, rcin7=65535, rcin8=65535,
                 rcin9=65535, rcin10=65535, rcin11=65535, rcin12=65535,
@@ -224,17 +232,19 @@ class Sub:
             *rc_channel_values
         )
         
-
+    # Clears all RC inputs by sending 'stopped_pwm' to all channels.
     def clear_motion(self, stopped_pwm=1500):
         ''' Sets all 6 motion direction RC inputs to 'stopped_pwm'. '''
         logging.info('clear_motion')
         self.send_rc(*[stopped_pwm]*6)
 
+    # Disconnects the MAVLink connection
     def disconnect(self):
         ''' End the MAVLink connection. '''
         logging.info('disconnect -> closing MAVLink connection')
         self.the_connection.close()
 
+    # Cleans up the MAVLink connection and stops sending heartbeats
     def cleanup(self, *, disconnect=True):
         ''' Attempt to disarm, then stop sending heartbeats.
             Optionally disconnect (true by default).

@@ -27,6 +27,7 @@ class brain:
         # Timer for tag detection loss failsafe
         self.timer = time.time()
         self.tag_detection_timeout = 2  # seconds
+
     # Helper command for updating the state of the vehicle
     # This function will be called in the main loop to update the state of the vehicle
     def update_state(self, state):
@@ -53,13 +54,10 @@ class brain:
     # No tag has been detected for a while
     def idle(self):
         # Allow the pilot to control the vehicle using the joystick and QGroundControl
-        #self.sub.changemode('MANUAL')
         print("vehicle in idle state")
     
     # Tag has been detected and is in the field of view
     def tag_found(self):
-        # Vehicle is in the tag found state, pilot can control the vehicle using the joystick and QGroundControl
-        #self.sub.changemode('ALT_HOLD')
         self.sub.look_forward()
         self.sub.ensure_armed()
         self.lateral_pid.range = 200
@@ -70,31 +68,26 @@ class brain:
     
     # Tag is close to the vehicle and is in the field of view
     def tag_close(self):
-        # Vehicle is in the tag close state, pilot can control the vehicle using the joystick and QGroundControl
-        #self.sub.changemode('ALT_HOLD')
         self.lateral_pid.range = 200
         self.surge_pid.range = 200
         self.throttle_pid.range = 200
         self.yaw_pid.range = 100
-        #self.yaw_pid.kp = 100
         print("vehicle in tag close state")
     
     # Tag is in the field of view and the vehicle is close to the tag
     # The tag is also in the center of the field of view at a zero degree pitch
     def approachable(self):
-        # Vehicle is in the approachable state, pilot can control the vehicle using the joystick and QGroundControl
-        #self.sub.changemode('ALT_HOLD')
         self.lateral_pid.range = 200
-        self.lateral_pid.kp = -500
+        self.lateral_pid.kp = -200
         self.surge_pid.range = 200
         self.throttle_pid.range = 125
         self.throttle_pid.kp = 200
         self.yaw_pid.range = 100
 
+    # If the tag has not been detected for a while, go to idle state
     def check_timer(self, tag_detected):
         # Check if the tag has been detected for a while
         if time.time() - self.timer > self.tag_detection_timeout and not tag_detected:
-            # If the tag has not been detected for a while, go to idle state
             self.sub.clear_motion()
             self.update_state(0)
             print("Tag detection timeout. Going to idle state.")
@@ -111,7 +104,5 @@ class brain:
         pwm[0] = round(self.lateral_pid.command(axis_data[0], target_ranges[0], time.time()))
         pwm[1] = round(self.surge_pid.command(axis_data[1], target_ranges[1], time.time()))
         pwm[2] = round(self.throttle_pid.command(axis_data[2], target_ranges[2], time.time()))
-        #pwm[3] = self.yaw_pid.command(axis_data[3], target_ranges[3], time.time())
-        pwm[3] = 1500
         pwm[4] = round(self.yaw_pid.command(axis_data[4], target_ranges[4], time.time()))
         return pwm
