@@ -1,8 +1,13 @@
+""" BlueROV2 camera calibration using a ChArUco board and ArUco markers
+    Calibration parameters are used in the vision_full_function_classed.py
+
+"""
+
 import cv2
 import numpy as np
-# import json
 import pickle
 import glob
+import os
 
 ARUCO_DICT = cv2.aruco.DICT_4X4_1000  # Dictionary ID
 SQUARES_VERTICALLY = 8               # Number of squares vertically (rows)
@@ -19,7 +24,7 @@ def get_calibration_parameters():
     detector = cv2.aruco.ArucoDetector(dictionary, params)
     print(f"Board size: {board.getChessboardSize()} | Square length: {board.getSquareLength()} | Marker length: {board.getMarkerLength()}")
 
-    image_files = glob.glob('/home/bella_99/opencv_projects/mkv_pic/*.png')
+    image_files = glob.glob('/home/bella_99/opencv_projects/p/*.png')
     # if image_files:
     #     print("images found in the specified directory")
     #     return None
@@ -27,101 +32,70 @@ def get_calibration_parameters():
     all_charuco_corners = []
     imgSize = None
     
-    # loop over images and extraction of corners
+    directory_marked_board = '/home/bella_99/opencv_projects/board_marked'
+    os.makedirs(directory_marked_board, exist_ok=True)
+
+    # Loop over images and extraction of corners
     for image_file in image_files:
         image = cv2.imread(image_file)
-        # print(f"Image shape: {image.shape}")
-        # image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         if imgSize is None:
             imgSize = image.shape[:2][::-1] # (width, height)
             # print("image size: {imgSize}")
             print(f"Image shape: {image.shape}")
-        image_copy = image.copy()
         
         marker_corners, marker_ids, rejectedCandidates = detector.detectMarkers(image)
-        if marker_corners is None:
-            print(f"No markers detected in {image_file}")
-            continue
-        if marker_ids is not None:
-            print(f"Detected {len(marker_ids)} markers in {image_file}")
-        else:
-            print(f"No markers detected in {image_file}")
-            continue
-    
-        # if len(marker_corners) > 0:
-        #     print("marker corners detected " + str(len(marker_corners)))
-        #     print("marker ids detected " + str(len(marker_ids)))
-        #     cv2.aruco.drawDetectedMarkers(image_copy, marker_corners, marker_ids)
-        #     # verified that the marker corners were detected correctly, a copy of the image with the markers drawn on it is saved
-        #     cv2.imwrite(f'/home/bella_99/opencv_projects/corners_image.jpg', image_copy)
-        if len(marker_ids) > 0: # if at least one marker is detected
-            # print(f"Image shape: {image.shape} | Min: {image.min()} | Max: {image.max()}") # confirmed the image shape is correct.
+        
+        if len(marker_ids) > 0 and len(marker_corners) > 0: # if at least one marker is detected
             ret, charucoCorners, charucoIds = cv2.aruco.interpolateCornersCharuco(marker_corners, marker_ids, image, board)
-            print(f"Interpolation return value: {ret}")
-            # print(f"Charuco corners: {charucoCorners}")
-            # print(f"Charuco IDs: {charucoIds}")
-
-            # if charucoIds is not None and len(charucoCorners) > 3:
-            #     all_charuco_corners.append(charucoCorners)
-            #     all_charuco_ids.append(charucoIds)
 
             if ret and charucoIds is not None and charucoCorners is not None:
                 if len(charucoCorners) > 3:
-                    if (len(charucoIds) == len(charucoCorners)):
+                    if (len(charucoIds) == len(charucoCorners)): # Has to be equal
                         all_charuco_corners.append(charucoCorners)
                         all_charuco_ids.append(charucoIds)
+                        print(f"Detected {len(charucoCorners)} corners in {image_file}")
                 else:
-                    print(f"skipped frame: {len(charucoCorners)} corners, {len(charucoIds)} ids")
+                    print(f"skipped frame with: {len(charucoCorners)} corners, {len(charucoIds)} ids")
+        else:
+            print(f"No markers detected in {image_file}")
 
-            # print(f"Charuco corners: {len(charucoCorners)} | Charuco IDs: {len(charucoIds)}")
-            
-    # calibrate the camera
+    # Calibrate the camera
     result, mtx, dist, rvecs, tvecs = cv2.aruco.calibrateCameraCharuco(all_charuco_corners, all_charuco_ids, board, imgSize, None, None)
     return mtx, dist
 
 
 mtx, dist = get_calibration_parameters()
-print(mtx)
 
-
-
-# save the camera parameter
-with open('/home/bella_99/opencv_projects/ROVcamera_params_new.pkl', 'wb') as f:
+# Save the camera parameter in a pickle file
+with open('/home/bella_99/opencv_projects/ROVcamera_params_4_26.pkl', 'wb') as f:
     pickle.dump((mtx, dist), f)
 
 
 
 
-# image_filess = glob.glob('/home/bella_99/opencv_projects/charuco_calibration_images/*.png')
-# try to undistort all images
-# for image_file in image_filess:
-#     img = cv2.imread(image_file)
-#     undistorted_img = cv2.undistort(img, mtx, dist)
-#     cv2.imshow("Original", img)
-#     cv2.imshow("Undistorted", undistorted_img)
-#     cv2.waitKey(0)
 
-# cv2.destroyAllWindows()
+""" Below are different k matrices obtained from different calibration runs"""
 
+# resolution: 1920x1080 
 
-
-# k matrix from the wrong calibration
+# k matrix getting from using a wrong frame resolution
 # [[1.58330169e+03 0.00000000e+00 1.46465826e+03]
 #  [0.00000000e+00 1.59320490e+03 6.04904241e+02]
 #  [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
 
-# newly calibrated k matrix (from folder pic)
+# newly calibrated k matrix (with less angles covered) # This gives a better test result
 # [[1.37288730e+03 0.00000000e+00 9.86457746e+02]
 #  [0.00000000e+00 1.41256258e+03 5.02148281e+02]
 #  [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
+# distortion coeff: [[-0.03403548  0.00099986  0.00067225 -0.01853324  0.40228982]]
 
-# frame.shape = 1920x1080
-# [[1372.89     0     986.46] --> Cx, Cy almost half of the w and h
-#  [   0     1412.56  502.15]
-#  [   0        0       1  ]]
-
-
-# k matrix from the mvk --> frames (from folder p pics)
+# k matrix from the mvk --> frames (less frames used)
 # [[1.05497870e+03 0.00000000e+00 9.78581923e+02]
 #  [0.00000000e+00 1.06071597e+03 4.01090627e+02]
 #  [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
+
+# more frames fed in, more angles covered
+# [[1.19686066e+03 0.00000000e+00 9.71754401e+02]
+#  [0.00000000e+00 1.19244595e+03 4.37398843e+02]
+#  [0.00000000e+00 0.00000000e+00 1.00000000e+00]]
+# [[ 0.05704548  0.08353141  0.00254533 -0.00572304 -0.07890288]]
